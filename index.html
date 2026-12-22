@@ -1,1 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080f32">
+  <title>Log in · Bluefire</title>
+  <link rel="icon" href="assets/flame.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="account.js" defer></script>
+  <script src="scene.js" defer></script>
+</head>
+<body>
+  <div class="landscape" aria-hidden="true">
+    <div class="scene">
+      <div class="fire"></div>
+      <div class="embers"><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
 
+  <header>
+    <div class="brand"><img src="assets/flame.svg" alt="" width="34" height="40">Bluefire</div>
+    <div class="controls">
+      <button class="icon-button" id="sound" type="button" aria-label="Ambient sound" aria-pressed="false" title="Turn sound on" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 4 5.5 9H2v6h3.5l5.5 5z"/>
+          <path class="off" d="m16 10 5 5m0-5-5 5"/>
+          <path class="on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        </svg>
+      </button>
+      <button class="icon-button" id="fullscreen" type="button" aria-label="Fullscreen" aria-pressed="false" title="Enter fullscreen" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="off" d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>
+          <path class="on" d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>
+        </svg>
+      </button>
+      <button type="button" id="logout" hidden>Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="heading" hidden>
+      <h1 id="heading">Welcome back</h1>
+      <p id="intro">Log in to your account</p>
+      <form method="post">
+        <label for="username">Username</label>
+        <div class="field">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="7.5" r="3.75"/><path d="M4.5 20v-1a6 5 0 0 1 6-5h3a6 5 0 0 1 6 5v1"/>
+          </svg>
+          <input id="username" type="text" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false" placeholder="Enter your username">
+        </div>
+        <label for="password">Password</label>
+        <div class="field">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2"/>
+          </svg>
+          <input id="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Your password">
+          <button type="button" id="reveal" aria-label="Show password" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+              <circle cx="12" cy="12" r="3"/><path class="on" d="m3 3 18 18"/>
+            </svg>
+          </button>
+        </div>
+        <label class="remember"><input id="remember" type="checkbox">Remember me</label>
+        <p id="error" role="alert"></p>
+        <button class="primary" type="submit">
+          <span>Log in</span>
+          <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h14m-6-6 6 6-6 6"/></svg>
+        </button>
+      </form>
+      <p class="switch"><span>Don’t have an account?</span> <button id="switch" type="button">Sign up</button></p>
+    </section>
+    <noscript>Enable JavaScript to log in to Bluefire.</noscript>
+  </main>
+</body>
+</html>

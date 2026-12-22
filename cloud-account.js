@@ -1,4 +1,4 @@
-import { adminDashboard } from "./admin.js";
+import { adminDashboard } from "./admin.js?v=2";
 import { AuthClient } from "./assets/supabase-auth.js";
 
 const $ = selector => document.querySelector(selector);

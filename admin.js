@@ -5,13 +5,16 @@ export function adminDashboard(auth, projectUrl, publishableKey) {
   const members = find("#members");
   const status = find("#admin-status");
   const count = find("#member-count");
+  const diagnose = new URLSearchParams(location.search).get("admin") === "check";
+  const feedback = document.querySelector("#access-check");
+  let active = false;
   let page = 0;
   let generation = 0;
 
   // Check the current session on every request. Postgres enforces the role.
   async function rpc(name, args = {}) {
     const { data: { session } } = await auth.getSession();
-    if (!session) throw new Error("Session expired");
+    if (!session) throw new Error("Sign in again to check your access.");
     const response = await fetch(projectUrl + "/rest/v1/rpc/bluefire_" + name, {
       method: "POST",
       headers: {
@@ -21,7 +24,14 @@ export function adminDashboard(auth, projectUrl, publishableKey) {
       },
       body: JSON.stringify(args)
     });
-    if (!response.ok) throw new Error("Request failed");
+    if (!response.ok) {
+      const reason = {
+        401: "Your session could not be verified. Log out and sign in again.",
+        403: "Supabase denied the role check. Check the database function permissions.",
+        404: "Supabase could not find the role check. Check the setup script result and Data API settings."
+      }[response.status];
+      throw new Error(reason || "The role check failed. Try again in a moment.", { cause: response.status });
+    }
     const data = response.status === 204 ? null : await response.json();
     return { data, self: session.user.id };
   }
@@ -37,18 +47,50 @@ export function adminDashboard(auth, projectUrl, publishableKey) {
     clear();
     dialog.close();
     button.hidden = true;
+    active = false;
+    feedback.hidden = true;
+    feedback.replaceChildren();
+  }
+
+  function report(message) {
+    const retry = document.createElement("button");
+    retry.textContent = "Check again";
+    retry.onclick = check;
+    feedback.replaceChildren(message, retry);
+    feedback.hidden = false;
   }
 
   async function check() {
     hide();
+    active = true;
     const request = generation;
+    if (diagnose) {
+      feedback.textContent = "Checking admin access…";
+      feedback.hidden = false;
+    }
     try {
       const { data } = await rpc("is_admin");
-      if (request === generation) button.hidden = data !== true;
-    } catch {
-      // An unavailable role service must never interrupt ordinary login.
+      if (request !== generation) return;
+      if (data === true) {
+        button.hidden = false;
+        feedback.hidden = true;
+        if (diagnose) button.click();
+      } else if (diagnose) {
+        report("No admin role for this login. Check that you signed in with the verified account whose UID you used in Supabase.");
+      }
+    } catch (issue) {
+      if (request !== generation) return;
+      if (diagnose) {
+        report(issue.cause ? issue.message + " (" + issue.cause + ")" :
+          "Couldn’t reach the access check. Check your connection or sign in again.");
+      }
     }
   }
+
+  // Pick up a new role after the user returns from the Supabase editor.
+  document.addEventListener("visibilitychange", () => {
+    if (active && button.hidden && !document.hidden) check();
+  });
 
   function row(user, self) {
     const item = document.createElement("li");

@@ -9,7 +9,7 @@ try {
         !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(publishableKey)) {
       throw new Error("Invalid Supabase public settings");
     }
-    const { start } = await import("./cloud-account.js");
+    const { start } = await import("./cloud-account.js?v=2");
     await start(projectUrl, publishableKey);
   }
 } catch {

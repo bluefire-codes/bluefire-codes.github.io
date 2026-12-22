@@ -133,7 +133,7 @@ main {
   place-items: center;
   padding: 90px 20px;
 }
-.panel, noscript {
+.panel, noscript, .access-check {
   width: min(100%, 424px);
   text-align: center;
   padding: 36px 38px 32px;
@@ -328,4 +328,11 @@ label { font-size: 14px; font-weight: 600; }
   #admin-open { position: absolute; top: 100%; right: 16px; }
   #admin-title { font-size: 30px; }
   #members div { flex-basis: 100%; }
+}
+
+.access-check button {
+  margin: 18px auto 0;
+  padding: 10px 20px;
+  background: #3158db;
+  border-radius: 10px;
 }

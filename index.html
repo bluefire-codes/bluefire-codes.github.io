@@ -7,7 +7,7 @@
   <title>Log in · Bluefire</title>
   <link rel="icon" href="assets/flame.svg">
   <link rel="stylesheet" href="style.css">
-  <script src="account.js" defer></script>
+  <script src="login.js" type="module"></script>
   <script src="scene.js" defer></script>
 </head>
 <body>
@@ -43,27 +43,44 @@
       <h1 id="heading">Welcome back</h1>
       <p id="intro">Log in to your account</p>
       <form method="post">
-        <label for="username">Username</label>
-        <div class="field">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="7.5" r="3.75"/><path d="M4.5 20v-1a6 5 0 0 1 6-5h3a6 5 0 0 1 6 5v1"/>
-          </svg>
-          <input id="username" type="text" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false" placeholder="Enter your username">
-        </div>
-        <label for="password">Password</label>
-        <div class="field">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2"/>
-          </svg>
-          <input id="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Your password">
-          <button type="button" id="reveal" aria-label="Show password" aria-pressed="false">
+        <div id="username-group">
+          <label for="username">Username</label>
+          <div class="field">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
-              <circle cx="12" cy="12" r="3"/><path class="on" d="m3 3 18 18"/>
+              <circle cx="12" cy="7.5" r="3.75"/><path d="M4.5 20v-1a6 5 0 0 1 6-5h3a6 5 0 0 1 6 5v1"/>
             </svg>
-          </button>
+            <input id="username" type="text" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false" placeholder="Enter your username">
+          </div>
         </div>
-        <label class="remember"><input id="remember" type="checkbox">Remember me</label>
+        <div id="email-group" hidden>
+          <label for="email">Email</label>
+          <div class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+            </svg>
+            <input id="email" type="email" autocomplete="email" required disabled autocapitalize="none" spellcheck="false" placeholder="Your email address">
+          </div>
+        </div>
+        <div id="password-group">
+          <label for="password">Password</label>
+          <div class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2"/>
+            </svg>
+            <input id="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Your password">
+            <button type="button" id="reveal" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                <circle cx="12" cy="12" r="3"/><path class="on" d="m3 3 18 18"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="options">
+          <label class="remember"><input id="remember" type="checkbox">Remember me</label>
+          <button id="forgot" type="button" hidden>Forgot password?</button>
+        </div>
+        <p id="notice" role="status"></p>
         <p id="error" role="alert"></p>
         <button class="primary" type="submit">
           <span>Log in</span>

@@ -189,7 +189,7 @@ label { font-size: 14px; font-weight: 600; }
 #reveal:hover { color: white; }
 .remember {
   width: fit-content;
-  margin: -2px 0 24px;
+  margin: 0;
   gap: 10px;
   font-weight: 500;
   color: #d5def6;
@@ -232,8 +232,8 @@ label { font-size: 14px; font-weight: 600; }
 .primary:hover { filter: brightness(1.12); }
 .primary:disabled { cursor: progress; }
 .switch { margin-top: 25px; font-size: 14px; }
-#switch { display: inline; color: #6cb9ff; font-weight: 700; margin-left: 2px; }
-#switch:hover { text-decoration: underline; }
+#forgot, #switch { display: inline; color: #6cb9ff; font-weight: 700; margin-left: 2px; }
+#forgot:hover, #switch:hover { text-decoration: underline; }
 
 @media (max-aspect-ratio: 6/5) {
   .scene { left: auto; right: 0; transform: translateY(-50%); }
@@ -280,4 +280,18 @@ label { font-size: 14px; font-weight: 600; }
     top: 42px;
     mask-image: linear-gradient(transparent, black 32px);
   }
+}
+.options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -2px 0 24px;
+  font-size: 14px;
+}
+#notice:not(:empty) { margin-bottom: 16px; font-size: 14px; color: #94e3ff; }
+@media (max-width: 380px) {
+  .options, .remember { font-size: 13px; }
+  .remember { gap: 6px; }
 }

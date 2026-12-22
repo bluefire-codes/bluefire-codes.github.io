@@ -1,0 +1,256 @@
+import { World, spells } from "./world.js";
+import { createRenderer } from "./draw.js";
+
+const $ = (s) => document.querySelector(s);
+const canvas = $("canvas"),
+  dialog = $("dialog");
+const view = createRenderer(canvas);
+const keys = new Set();
+const input = { x: 0, y: 0, aim: null };
+const scoresKey = "bluefire.lastStar.best";
+let game,
+  menu,
+  last,
+  accumulator = 0,
+  hintUntil = 0,
+  drag,
+  audio,
+  muted = true;
+let best = 0;
+try {
+  best = Number(localStorage.getItem(scoresKey)) || 0;
+} catch {}
+
+function saveScore() {
+  if (game.score <= best) return;
+  best = game.score;
+  try {
+    localStorage.setItem(scoresKey, String(best));
+  } catch {}
+}
+
+const notes = { shot: 580, star: 1046, heal: 784, hit: 89, kill: 190, dash: 400, cast: 660 };
+function sound(type) {
+  if (muted || !notes[type]) return;
+  const osc = audio.createOscillator(),
+    gain = audio.createGain(),
+    t = audio.currentTime;
+  const short = type === "shot";
+  osc.type = short ? "sine" : "triangle";
+  osc.frequency.value = notes[type];
+  osc.frequency.exponentialRampToValueAtTime(notes[type] * (type === "star" ? 1.5 : 0.45), t + 0.11);
+  gain.gain.value = short ? 0.035 : 0.105;
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + (short ? 0.09 : 0.27));
+  osc.connect(gain).connect(audio.destination);
+  osc.start();
+  osc.stop(t + 0.3);
+}
+$("#audio").hidden = !window.AudioContext;
+$("#audio").onclick = () => {
+  audio ??= new AudioContext();
+  audio.resume();
+  muted = !muted;
+  $("#audio").textContent = muted ? "Sound off" : "Sound on";
+  sound("star");
+};
+
+function text(selector, value) {
+  const element = $(selector);
+  if (element.textContent !== String(value)) element.textContent = value;
+}
+function hud() {
+  $("#hp").value = game.player.hp;
+  $("#fire").value = game.fire.hp;
+  text("#health", game.player.hp);
+  text("#strength", game.fire.hp);
+  text("#phase", (game.night ? "☾ Night " : "☀ Day ") + game.day);
+  const seconds = Math.ceil(game.left);
+  text(
+    "time",
+    seconds ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "Boss",
+  );
+  $("#night").hidden = game.night;
+  text("#shards", "★ " + game.shards);
+  text("#score", game.score + " pts");
+  const i = game.selected;
+  $("#cast").style.color = spells[i][1];
+  text("#cast b", spells[i][0]);
+  text("#cast small", "Cast ×" + game.charges[i]);
+  text("#dash small", game.player.dash > 0 ? game.player.dash.toFixed(1) + "s" : "Ready");
+  if (game.time >= hintUntil) text("#hint", "");
+  const touch = matchMedia("(pointer:coarse)").matches;
+  let guide = "";
+  if (game.time < 7 && game.player.y < 600)
+    guide = touch
+      ? "Drag to move • Walk over stars • Auto-fire on"
+      : "WASD to move • Collect stars • Hold click to aim or let your mage fire";
+  else if (game.time < 16 && game.player.y < 600 && !game.night)
+    guide = "Build a sentry with 3 stars • Repair near the fire";
+  else if (game.shield > 0) guide = "Ward • " + Math.ceil(game.shield) + "s";
+  else if (game.fire.hp < 40) guide = "Flame low! Go to the circle and repair";
+  text("#guide", guide);
+}
+function stopInput() {
+  keys.clear();
+  drag = null;
+  input.x = input.y = 0;
+  input.aim = null;
+  $("#stick").hidden = true;
+}
+function open(mode) {
+  menu = mode;
+  stopInput();
+  saveScore();
+  const book = mode === "book",
+    over = mode === "over";
+  text("h1", over ? game.over : book ? "Star spells" : "Paused");
+  text(
+    "#stats",
+    "Nights survived: " +
+      game.survived +
+      " · Level " +
+      game.level +
+      " · " +
+      game.kills +
+      " shadows · " +
+      game.score +
+      " points",
+  );
+  text(
+    "#record",
+    book ? "Choose a charged star, then use Cast." : "Best on this browser • " + best + " pts",
+  );
+  $("#help").hidden = book || over;
+  $("#spells").hidden = !book;
+  text("#resume", over ? "Play again" : "Resume");
+  if (book) {
+    $("#spells").replaceChildren(
+      ...spells.map(([name, color, description], i) => {
+        const choice = document.createElement("button");
+        const label = document.createElement("b");
+        label.textContent = name + " ×" + game.charges[i];
+        label.style.color = color;
+        choice.append(label, description);
+        choice.disabled = !game.charges[i];
+        choice.onclick = () => {
+          game.selected = i;
+          resume();
+        };
+        return choice;
+      }),
+    );
+  }
+  dialog.showModal();
+  $("#resume").focus();
+}
+function resume() {
+  if (game.over) {
+    game = new World();
+    view.reset();
+    hintUntil = 0;
+    accumulator = 0;
+  }
+  menu = null;
+  dialog.close();
+  last = performance.now();
+  hud();
+}
+$("#resume").onclick = resume;
+dialog.oncancel = (e) => {
+  e.preventDefault();
+  if (!game.over) resume();
+};
+$("#pause").onclick = () => open("pause");
+$("#book").onclick = () => open("book");
+const actions = { Space: "dash", KeyB: "build", KeyE: "repair", KeyQ: "cast" };
+for (const action of [...Object.values(actions), "night"]) {
+  $("#" + action).onclick = () => game.act(action, input);
+}
+function keyboard() {
+  const held = (a, b) => Number(keys.has(a) || keys.has(b));
+  input.x = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
+  input.y = held("KeyS", "ArrowDown") - held("KeyW", "ArrowUp");
+}
+window.addEventListener("keydown", (e) => {
+  if (menu || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === "Escape" || e.code === "Tab") {
+    e.preventDefault();
+    if (!e.repeat) open(e.code === "Tab" ? "book" : "pause");
+    return;
+  }
+  if (actions[e.code]) {
+    e.preventDefault();
+    if (!e.repeat) game.act(actions[e.code], input);
+  }
+  keys.add(e.code);
+  keyboard();
+});
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+  keyboard();
+});
+function move(e) {
+  if (drag?.id !== e.pointerId) return;
+  if (e.pointerType === "mouse") input.aim = view.point(e.clientX, e.clientY);
+  else {
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    const length = Math.hypot(dx, dy);
+    input.x = length > 7 ? dx : 0;
+    input.y = length > 7 ? dy : 0;
+    const size = Math.min(1, 32 / (length || 1));
+    $("#stick i").style.transform = "translate(" + dx * size + "px," + dy * size + "px)";
+  }
+}
+canvas.onpointerdown = (e) => {
+  if (menu || drag || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  if (e.pointerType !== "mouse") {
+    const stick = $("#stick");
+    stick.hidden = false;
+    stick.style.left = drag.x - 45 + "px";
+    stick.style.top = drag.y - 45 + "px";
+  }
+  move(e);
+};
+canvas.onpointermove = move;
+canvas.onlostpointercapture = (e) => {
+  if (drag?.id !== e.pointerId) return;
+  drag = null;
+  input.aim = null;
+  $("#stick").hidden = true;
+  keyboard();
+};
+window.addEventListener("blur", () => {
+  if (!menu) open("pause");
+});
+window.addEventListener("pagehide", saveScore);
+
+function frame(now) {
+  if (!menu) {
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+    accumulator += dt;
+    while (accumulator >= 1 / 60) {
+      game.tick(1 / 60, input);
+      accumulator -= 1 / 60;
+    }
+    for (const event of game.events) {
+      if (event.type === "hint") {
+        text("#hint", event.text);
+        hintUntil = game.time + 2.7;
+      }
+      view.effects(event);
+      sound(event.type);
+    }
+    game.events.length = 0;
+    view.render(game, dt);
+    hud();
+    if (game.over) open("over");
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+game = new World();
+last = performance.now();
+requestAnimationFrame(frame);

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The Last Star · Bluefire</title>
+    <link rel="icon" href="../assets/flame.svg" />
+    <link rel="preload" href="clearing.png" as="image" />
+    <link rel="stylesheet" href="play.css" />
+    <script type="module" src="play.js"></script>
+  </head>
+  <body>
+    <canvas aria-label="The Last Star survival arena"></canvas>
+    <header>
+      <div class="vitals plate">
+        <div>
+          <span>♥</span><meter aria-label="Health" min="0" max="100" id="hp"></meter><b id="health"></b>
+        </div>
+        <div>
+          <img src="../assets/flame.svg" width="18" alt="" /><meter
+            aria-label="Flame strength"
+            min="0"
+            max="100"
+            id="fire"
+          ></meter
+          ><b id="strength"></b>
+        </div>
+      </div>
+      <div class="clock plate">
+        <b id="phase"></b><time></time><button id="night">Start night ›</button>
+      </div>
+      <div class="right">
+        <div class="plate wallet"><b id="shards"></b><span id="score"></span></div>
+        <button class="plate" id="pause" aria-label="Pause and help">
+          <svg width="16" height="18" viewBox="0 0 16 18" fill="white" aria-hidden="true">
+            <path d="M1 0h5v18H1zM10 0h5v18h-5z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div id="hint" role="status"></div>
+    <div id="stick" hidden><i></i></div>
+    <footer>
+      <div id="guide"></div>
+      <div class="actions">
+        <button id="cast"><kbd>Q</kbd><b></b><small></small></button>
+        <button id="book"><kbd>Tab</kbd><b>Stars</b><small>Spells</small></button>
+        <button id="dash"><kbd>Space</kbd><b>Dash</b><small>Ready</small></button>
+        <button id="build"><kbd>B</kbd><b>Sentry</b><small>3 ★</small></button>
+        <button id="repair"><kbd>E</kbd><b>Repair</b><small>1 ★</small></button>
+      </div>
+    </footer>
+    <dialog>
+      <p class="eyebrow">BLUEFIRE &nbsp; ✦ &nbsp; THE LAST STAR</p>
+      <h1></h1>
+      <p id="stats"></p>
+      <div id="help">
+        <p>
+          Protect the blue flame. Walk over stars to collect a spell and a shard. Spend shards to build
+          automatic sentries where you stand or repair the flame up close.
+        </p>
+        <p>
+          Move with WASD, arrows or drag. You fire automatically at nearby shadows. Hold the mouse button
+          to aim. Dash out of red circles to dodge meteors. Their impact hurts shadows too.
+        </p>
+        <p>
+          Prepare for two minutes or start night early. Survive three minutes of darkness to reach dawn.
+          A boss appears every fifth night.
+        </p>
+      </div>
+      <div id="spells"></div>
+      <p id="record"></p>
+      <div class="menu">
+        <button id="resume"></button><button id="audio">Sound off</button><a href="../">Home</a>
+      </div>
+    </dialog>
+  </body>
+</html>

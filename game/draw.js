@@ -1,0 +1,423 @@
+import { W, H, spells, distance } from "./world.js";
+
+const map = new Image();
+map.src = "clearing.png";
+const flame = new Image();
+flame.src = "../assets/flame.svg";
+
+const sprites = {
+  hero: [
+    "      kkkkk    ",
+    "    kkcccccckk ",
+    "   kcwcccccbk  ",
+    "  kcccbbbcccbk ",
+    "  kcbkkkkkbbbk ",
+    " kcbkddddddkbk ",
+    " kbbkdwddwdkck ",
+    " kbbkdcdddckbk ",
+    "  kbbkddddkbk  ",
+    "  kyyyyyyyyyk  ",
+    " kyokbcccbkok  ",
+    " kykbbyyybbkk  ",
+    " kkcbbydybbck  ",
+    " kbbbbbbbbbbbk ",
+    "  kkkkdddkkkk  ",
+    "    kk   kk    ",
+  ],
+  shade: [
+    "  v       v  ",
+    "  kv     vk  ",
+    "  kkvvvvkkk  ",
+    "  kvpppppvk  ",
+    " kvvvvpppvvk ",
+    " kvkkkkkkkvk ",
+    "kvkkrrkkrrkvk",
+    "kvkkkrkkrkkvk",
+    " kvkkkkkkkvk ",
+    " kvvkkpkkvvk ",
+    "  kvvvvvvvk  ",
+    " kkk  kk kkk ",
+  ],
+  bat: [
+    "p             p",
+    "vp   v   v   pv",
+    "kvp  kvvvk  pvk",
+    "kvvpvpppppvpvvk",
+    " kvvkrrrrrkvvk ",
+    "  kvkyrkrykvk  ",
+    "   kkvkkkvkk   ",
+    "     kvvvk     ",
+    "      k k      ",
+  ],
+  brute: [
+    " k         k ",
+    " kvv  p  vvk ",
+    " kvpppvpppvk ",
+    "  kvvvvvvvk  ",
+    " kvkkkkkkkvk ",
+    " kkkrykkyrkk ",
+    "vvkkkrkrkkkvv",
+    "ppvvkkkkkvvpp",
+    "vpppvvvvvpppv",
+    "kvvvvprpvvvvk",
+    "kkkvvvyvvvkkk",
+    " kvkkvvvkkvk ",
+    "  kkk   kkk  ",
+  ],
+  tower: [
+    "     w     ",
+    "    wcw    ",
+    "   wcccb   ",
+    "  wcccbcb  ",
+    "  cccbbcb  ",
+    "   cbbcb   ",
+    " y  bbb  y ",
+    " kok b kok ",
+    " kyyyyyyyk ",
+    "  kssgsgk  ",
+    "  ksgcgdk  ",
+    " ksggcggdk ",
+    "kssgggggddk",
+    "kkkkkkkkkkk",
+  ],
+  star: [
+    "     w     ",
+    "     w     ",
+    "    wlw    ",
+    "    wlw    ",
+    "  wwlllnn  ",
+    "wwllwwlllnn",
+    "  wnlllnn  ",
+    "    nln    ",
+    "    nln    ",
+    "     n     ",
+    "     n     ",
+  ],
+};
+const palette = {
+  k: "#0a0820",
+  d: "#151335",
+  b: "#3462d9",
+  c: "#48eaff",
+  w: "#fffce5",
+  y: "#ffe670",
+  o: "#e78133",
+  v: "#492775",
+  p: "#a053e4",
+  r: "#ff4282",
+  s: "#aec1ef",
+  g: "#52508f",
+};
+const cache = new Map();
+function sprite(ctx, id, x, y, size, color = "", flip = false) {
+  const key = id + color;
+  if (!cache.has(key)) {
+    const rows = sprites[id],
+      tile = document.createElement("canvas");
+    tile.width = rows[0].length;
+    tile.height = rows.length;
+    const c = tile.getContext("2d");
+    const colors = { ...palette, n: color, l: color };
+    if (color && id !== "star") Object.assign(colors, { p: color, v: "#822755" });
+    rows.forEach((row, j) =>
+      Array.from(row).forEach((code, i) => {
+        if (code === " ") return;
+        c.fillStyle = colors[code];
+        c.fillRect(i, j, 1, 1);
+      }),
+    );
+    cache.set(key, tile);
+  }
+  const tile = cache.get(key);
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(
+    tile,
+    (-tile.width * size) / 2,
+    (-tile.height * size) / 2,
+    tile.width * size,
+    tile.height * size,
+  );
+  ctx.restore();
+}
+
+export function createRenderer(canvas) {
+  const c = canvas.getContext("2d");
+  let width, height, scale, ox, oy;
+  const particles = [],
+    labels = [];
+  const glows = new Map();
+  function glow(x, y, r, color) {
+    if (!glows.has(color)) {
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = 128;
+      const g = tile.getContext("2d"),
+        grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, color + "ac");
+      grad.addColorStop(0.4, color + "44");
+      grad.addColorStop(1, color + "00");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      glows.set(color, tile);
+    }
+    c.drawImage(glows.get(color), x - r, y - r, 2 * r, 2 * r);
+  }
+  function ring(x, y, r, color, line = 2) {
+    c.beginPath();
+    c.arc(x, y, r, 0, 2 * Math.PI);
+    c.strokeStyle = color;
+    c.lineWidth = line;
+    c.stroke();
+  }
+  function shadow(x, y, r) {
+    c.beginPath();
+    c.ellipse(x, y, r, r * 0.38, 0, 0, Math.PI * 2);
+    c.fillStyle = "#00061ba8";
+    c.fill();
+  }
+  function meter(e, y, color, width = 44) {
+    c.fillStyle = "#0a102b";
+    c.fillRect(e.x - width / 2 - 2, y - 2, width + 4, 9);
+    c.fillStyle = color;
+    c.fillRect(e.x - width / 2, y, (width * e.hp) / (e.max || 100), 5);
+  }
+  function effects(event) {
+    const { x, y, color, type, text } = event;
+    if (text && type !== "hint") labels.push({ x, y: y - 33, text, color, life: 1 });
+    if (type === "cast" || type === "heal" || type === "dash")
+      particles.push({ x, y, color, life: 0.55, ring: true });
+    if (type === "shot" || type === "hint") return;
+    for (let i = 0; i < (type === "trail" ? 2 : type === "spark" ? 5 : 18); i++) {
+      const a = Math.random() * 6.28,
+        s = 40 + Math.random() * 110;
+      particles.push({
+        x,
+        y,
+        color,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s,
+        life: Math.random() * 0.35 + 0.12,
+      });
+    }
+  }
+  function render(g, dt) {
+    const p = g.player,
+      t = g.time,
+      f = g.fire;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio, 2);
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    scale = Math.max(Math.min(width / W, height / H), Math.min(height / 890, width / 445));
+    const offset = (size, total, at) =>
+      size >= total * scale
+        ? (size - total * scale) / 2
+        : Math.max(size - total * scale, Math.min(0, size / 2 - at * scale));
+    ox = offset(width, W, p.x);
+    oy = offset(height, H, p.y);
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.fillStyle = "#050d20";
+    c.fillRect(0, 0, width, height);
+    // Extend the forest into any unused space without stretching gameplay.
+    if (map.naturalWidth && (ox > 0 || oy > 0)) {
+      c.drawImage(map, 0, 0, width, height);
+      c.fillStyle = "#03081ad9";
+      c.fillRect(0, 0, width, height);
+    }
+    c.translate(ox, oy);
+    c.scale(scale, scale);
+    if (map.naturalWidth) c.drawImage(map, 0, 0, W, H);
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = g.night ? "#07043168" : "#56958a15";
+    c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 55; i++) {
+      c.fillStyle = i % 3 ? "#8cfff3" : "#fff9ab";
+      c.globalAlpha = 0.42 + 0.38 * Math.sin(t * 1.9 + i);
+      c.fillRect(((i * 193) % W) + Math.sin(i + t) * 6, ((i * i * 77) % H) + Math.cos(i + t) * 8, 3, 3);
+    }
+    c.globalAlpha = 1;
+    for (const s of g.stars) {
+      const color = spells[s.kind][1],
+        bob = Math.sin(t * 3 + s.x) * 4;
+      const x = s.x;
+      if (s.fall > 0) {
+        ring(x, s.y, 15 + 20 * s.fall, color);
+        const h = s.fall * 530;
+        glow(x + h * 0.45, s.y - h, 60, color);
+        sprite(c, "star", x + h * 0.45, s.y - h, 3, color);
+      } else {
+        shadow(x, s.y + 15, 12);
+        glow(x, s.y + bob, 41, color);
+        sprite(c, "star", x, s.y + bob, 3, color);
+      }
+    }
+    for (const m of g.meteors) {
+      c.fillStyle = "#fc263846";
+      c.beginPath();
+      c.arc(m.x, m.y, 87, 0, Math.PI * 2);
+      c.fill();
+      ring(m.x, m.y, 87, "#ff4d4d", 4);
+      ring(m.x, m.y, (87 * m.life) / 1.65, "#ffb367", 3);
+      const dy = m.life * 320;
+      glow(m.x + dy * 0.27, m.y - dy, 58, "#ff3a24");
+      sprite(c, "star", m.x + dy * 0.27, m.y - dy, 4, "#ff5616");
+    }
+    if (g.vortex > 0) {
+      const { x, y } = g.center;
+      glow(x, y, 250, "#7632ff");
+      for (let i = 0; i < 6; i++) ring(x, y, 22 + ((i * 30 + g.vortex * 100) % 180), "#cfa9ff80");
+      c.fillStyle = "#100630";
+      c.beginPath();
+      c.arc(x, y, 27, 0, 7);
+      c.fill();
+    }
+    glow(f.x, f.y, 175 + Math.sin(t * 6) * 10, "#009aff");
+    ring(f.x, f.y, 92, "#61ecff88");
+    shadow(f.x, f.y + 19, 45);
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI) / 7,
+        x = f.x + Math.cos(a) * 34,
+        y = f.y + 15 + Math.sin(a) * 12;
+      c.fillStyle = "#122440";
+      c.fillRect(x - 9, y - 5, 17, 13);
+      c.fillStyle = "#5d90ad";
+      c.fillRect(x - 8, y - 6, 14, 8);
+      c.fillStyle = "#a0f6ff";
+      c.fillRect(x - 6, y - 6, 10, 3);
+    }
+    const tall = 72 + 4 * Math.sin(t * 11) + 3 * Math.sin(t * 19);
+    if (flame.naturalWidth) c.drawImage(flame, 610, f.y + 18 - tall, 60, tall);
+    for (let i = 0; i < 14; i++) {
+      const h = (i * 37 + t * 74) % 100;
+      c.fillStyle = i % 2 ? "#4feaff" : "#fff";
+      c.fillRect(640 + Math.cos(i + h * 0.05) * 23, f.y - h, 3, 4);
+    }
+    if (f.hp < 100) meter(f, f.y + 40, "#47e8ff", 70);
+    for (const tower of g.towers) {
+      shadow(tower.x, tower.y + 14, 22);
+      glow(tower.x, tower.y - 15, 48, "#24c7ff");
+      sprite(c, "tower", tower.x, tower.y - 7, 3);
+    }
+    for (const e of g.enemies) {
+      const boss = e.kind === "boss";
+      const bob = Math.sin(t * (e.kind === "bat" ? 14 : 6) + e.x * 0.02) * 3;
+      shadow(e.x, e.y + e.radius, e.radius);
+      if (e.warmup > 0) {
+        ring(e.x, e.y, e.radius * (1 + e.warmup), "#fb6999");
+        c.globalAlpha = 0.65;
+      }
+      glow(e.x, e.y, e.radius * 2.2, e.frozen > 0 ? "#56eaff" : "#950e78");
+      if (e.flash > 0) c.filter = "brightness(3)";
+      sprite(
+        c,
+        boss ? "brute" : e.kind,
+        e.x,
+        e.y + bob,
+        boss ? 7 : e.kind === "brute" ? 4 : 3,
+        boss ? "#ff4480" : "",
+      );
+      c.filter = "none";
+      c.globalAlpha = 1;
+      if (e.frozen > 0) ring(e.x, e.y, e.radius + 8, "#a1faff", 4);
+      if (e.hp < e.max || boss) meter(e, e.y - e.radius - 13, "#ff508d", boss ? 105 : 40);
+    }
+    shadow(p.x, p.y + 20, 22);
+    glow(p.x, p.y, 44, "#37cfff");
+    const bob = p.moving ? Math.sin(t * 19) * 3 : Math.sin(t * 4);
+    const flip = Math.cos(p.angle) < 0;
+    c.fillStyle = "#fff5a2";
+    c.fillRect(p.x + (flip ? -26 : 23), p.y - 15 + bob, 5, 32);
+    sprite(c, "star", p.x + (flip ? -24 : 25), p.y - 20 + bob, 1.6, "#ffb528");
+    c.globalAlpha = p.invincible > 0 ? 0.55 : 1;
+    sprite(c, "hero", p.x, p.y - 3 + bob, 3, "", flip);
+    c.globalAlpha = 1;
+    if (g.shield > 0) {
+      ring(p.x, p.y, 41, "#b9f9ff", 3);
+      ring(f.x, f.y, 73, "#b9f9ff", 3);
+    }
+    for (const b of g.bolts) {
+      glow(b.x, b.y, 24, b.sentry ? "#bd79ff" : "#37edff");
+      for (let i = 3; i >= 0; i--) {
+        c.fillStyle = i ? (b.sentry ? "#ce9dff" : "#56daff") : "#fff";
+        c.fillRect(b.x - 5 - b.vx * i * 0.009, b.y - 5 - b.vy * i * 0.009, 10 - 2 * i, 10 - 2 * i);
+      }
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const a = particles[i];
+      a.life -= dt;
+      if (a.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      c.globalAlpha = Math.min(1, a.life * 3);
+      if (a.ring) ring(a.x, a.y, 20 + (0.55 - a.life) * 290, a.color, 4);
+      else {
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+        a.vy += dt * 190;
+        c.fillStyle = a.color;
+        c.fillRect(a.x, a.y, 5, 5);
+      }
+    }
+    c.textAlign = "center";
+    c.font = '26px "Jersey 10", monospace';
+    for (let i = labels.length - 1; i >= 0; i--) {
+      const l = labels[i];
+      l.life -= dt;
+      if (l.life <= 0) {
+        labels.splice(i, 1);
+        continue;
+      }
+      l.y -= dt * 44;
+      c.globalAlpha = Math.min(1, l.life * 3);
+      c.strokeStyle = "#050721";
+      c.lineWidth = 4;
+      c.strokeText(l.text, l.x, l.y);
+      c.fillStyle = l.color;
+      c.fillText(l.text, l.x, l.y);
+    }
+    c.globalAlpha = 1;
+    // Mark the flame when the camera follows a player off center.
+    const fx = f.x * scale + ox,
+      fy = f.y * scale + oy;
+    for (const e of g.enemies) {
+      const x = e.x * scale + ox,
+        y = e.y * scale + oy;
+      if (x >= 0 && x <= width && y >= 0 && y <= height) continue;
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      c.save();
+      c.translate(Math.min(width - 14, Math.max(14, x)), Math.min(height - 85, Math.max(76, y)));
+      c.rotate(Math.atan2(y - height / 2, x - width / 2));
+      c.fillStyle = e.hunt ? "#ffb65c" : "#ff5986";
+      c.beginPath();
+      c.moveTo(7, 0);
+      c.lineTo(-6, -6);
+      c.lineTo(-6, 6);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+    if ((fx < 25 || fx > width - 25 || fy < 60 || fy > height - 80) && distance(p, f) > 110) {
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      c.drawImage(
+        flame,
+        Math.min(width - 30, Math.max(6, fx - 12)),
+        Math.min(height - 110, Math.max(60, fy - 14)),
+        24,
+        28,
+      );
+    }
+  }
+  return {
+    render,
+    effects,
+    point: (x, y) => ({ x: (x - ox) / scale, y: (y - oy) / scale }),
+    reset() {
+      particles.length = labels.length = 0;
+    },
+  };
+}

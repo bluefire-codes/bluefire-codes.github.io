@@ -1,0 +1,439 @@
+@font-face {
+  font-family: "Jersey 10";
+  src: url("../assets/jersey-10.woff2");
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/dm-sans.woff2");
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  color: #fff;
+  background: #071426;
+  font:
+    500 15px "DM Sans",
+    sans-serif;
+  user-select: none;
+  overflow: hidden;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+button,
+a {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  text-decoration: none;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #9dfaff;
+}
+header,
+footer,
+#hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+button,
+a {
+  pointer-events: auto;
+}
+header {
+  top: 0;
+  padding: max(env(safe-area-inset-top), 16px) 2vw;
+  background: linear-gradient(#04091b99, transparent);
+}
+.plate,
+.actions,
+dialog,
+.menu > *,
+#spells button {
+  background: #08122bef;
+  border: 1px solid #597da2;
+  border-radius: 13px;
+  box-shadow:
+    0 5px 15px #01072166,
+    inset 0 1px #b0eaff1c;
+}
+.vitals {
+  padding: 8px 14px;
+}
+.vitals div,
+.right,
+.menu,
+.actions,
+.wallet {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.vitals div {
+  height: 24px;
+  font:
+    22px "Jersey 10",
+    monospace;
+}
+.vitals span {
+  width: 18px;
+  color: #ff728e;
+  font: 22px sans-serif;
+}
+.vitals b {
+  width: 26px;
+  text-align: right;
+}
+b {
+  font-weight: 400;
+}
+meter {
+  appearance: none;
+  background: #263554;
+  width: clamp(68px, 12vw, 175px);
+  height: 10px;
+  border: 0;
+  border-radius: 3px;
+  --color: #ff5779;
+}
+#fire {
+  --color: #22cdff;
+}
+meter::-webkit-meter-bar {
+  background: #263554;
+  border: 0;
+  height: 10px;
+  border-radius: 3px;
+}
+meter::-webkit-meter-optimum-value {
+  background: var(--color);
+}
+meter::-moz-meter-bar {
+  background: var(--color);
+}
+.clock {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 20px;
+  text-align: center;
+}
+.clock b,
+.wallet b {
+  font:
+    26px "Jersey 10",
+    monospace;
+  color: #ffda79;
+}
+time {
+  font:
+    28px "Jersey 10",
+    monospace;
+  margin-left: 14px;
+}
+#night {
+  display: block;
+  margin: auto;
+  color: #81deff;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 3px 8px;
+}
+#night:hover {
+  text-decoration: underline;
+}
+.wallet {
+  padding: 8px 16px;
+  flex-direction: column;
+  gap: 0;
+}
+#score {
+  font-size: 13px;
+  color: #c4d8ff;
+}
+#pause {
+  font-weight: 800;
+  font-size: 20px;
+  width: 48px;
+  height: 48px;
+}
+footer {
+  bottom: max(16px, env(safe-area-inset-bottom));
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.actions {
+  padding: 6px;
+  gap: 4px;
+}
+.actions button {
+  background: #16294c;
+  min-width: 92px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  position: relative;
+}
+.actions b {
+  font:
+    25px/1 "Jersey 10",
+    monospace;
+  display: block;
+}
+small {
+  color: #b7d5fc;
+  font:
+    600 12px "DM Sans",
+    sans-serif;
+}
+#build small,
+#repair small {
+  color: #ffd778;
+}
+#cast {
+  border: 1px solid currentColor;
+  background: #142143;
+}
+kbd {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 11px "DM Sans";
+  padding: 2px 6px;
+  color: #fff;
+  border-radius: 4px;
+  background: #111d38;
+  border: 1px solid #5078a5;
+}
+#guide,
+#hint {
+  color: white;
+  font-weight: 600;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 6px #000;
+  text-align: center;
+}
+#guide {
+  margin-bottom: 10px;
+  font-size: 14px;
+  background: #061124aa;
+  border-radius: 8px;
+  padding: 5px 12px;
+}
+#guide:empty {
+  display: none;
+}
+#hint {
+  top: 108px;
+  justify-content: center;
+  font:
+    30px "Jersey 10",
+    monospace;
+}
+#stick {
+  position: fixed;
+  pointer-events: none;
+  border: 2px solid #a1ebff75;
+  border-radius: 50%;
+  width: 90px;
+  height: 90px;
+  background: #13265170;
+}
+#stick i {
+  position: absolute;
+  inset: 25px;
+  border-radius: 50%;
+  background: #c2efffaa;
+}
+dialog {
+  width: min(490px, 94vw);
+  max-height: 90dvh;
+  padding: 28px;
+  background: #0d1834;
+  color: white;
+  text-align: center;
+  border-radius: 20px;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #03071dc0;
+  backdrop-filter: blur(5px);
+}
+h1 {
+  font:
+    48px/1 "Jersey 10",
+    monospace;
+  margin: 10px 0;
+}
+p {
+  line-height: 1.5;
+  margin: 12px 0;
+  color: #c5d5f7;
+}
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #72d9ff;
+  margin: 0;
+}
+#stats,
+#record {
+  color: #ffdc88;
+}
+#help {
+  text-align: left;
+}
+.menu {
+  justify-content: center;
+  margin-top: 20px;
+}
+.menu > * {
+  padding: 11px 16px;
+  border-radius: 9px;
+  font-weight: 650;
+}
+#resume {
+  background: #3069ea;
+  min-width: 116px;
+}
+#spells {
+  display: grid;
+  gap: 6px;
+}
+#spells button {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: 105px 1fr;
+  align-items: center;
+}
+#spells b {
+  font:
+    22px "Jersey 10",
+    monospace;
+}
+#spells button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+button:hover:not(:disabled),
+a:hover {
+  filter: brightness(1.35);
+}
+@media (max-width: 700px), (max-height: 550px) {
+  header {
+    padding: 8px;
+  }
+  .vitals,
+  .wallet,
+  .clock {
+    padding: 4px 7px;
+  }
+  .vitals div {
+    font-size: 17px;
+    height: 19px;
+    gap: 4px;
+  }
+  .vitals b {
+    width: 20px;
+  }
+  .vitals span,
+  .vitals img {
+    width: 13px;
+    font-size: 16px;
+  }
+  meter {
+    width: 12vw;
+    height: 7px;
+  }
+  .right {
+    gap: 4px;
+  }
+  #pause {
+    width: 35px;
+    height: 39px;
+  }
+  #score {
+    font-size: 10px;
+  }
+  .clock b,
+  time,
+  .wallet b {
+    font-size: 19px;
+  }
+  time {
+    margin-left: 6px;
+  }
+  #night {
+    font-size: 12px;
+    padding: 2px 3px;
+  }
+  #hint {
+    top: 66px;
+    font-size: 22px;
+  }
+  .actions {
+    gap: 3px;
+    padding: 4px;
+  }
+  .actions button {
+    min-width: 0;
+    width: min(17.5vw, 82px);
+    padding: 4px 0;
+  }
+  .actions b {
+    font-size: 21px;
+  }
+  small {
+    font-size: 10px;
+  }
+  footer {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  #guide {
+    font-size: 12px;
+  }
+  dialog {
+    padding: 18px;
+    font-size: 14px;
+  }
+  .menu > * {
+    padding: 10px;
+  }
+  #resume {
+    min-width: 80px;
+  }
+}
+@media (pointer: coarse) {
+  kbd {
+    display: none;
+  }
+}
+@media (max-height: 550px) {
+  #guide {
+    display: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { adminDashboard } from "./admin.js";
 import { AuthClient } from "./assets/supabase-auth.js";
 
 const $ = selector => document.querySelector(selector);
@@ -21,6 +22,7 @@ const views = {
   reset: ["New password", "Choose a new password for your account", "Save password"]
 };
 let mode;
+let dashboard;
 
 function revealPassword(show) {
   password.type = show ? "text" : "password";
@@ -28,6 +30,7 @@ function revealPassword(show) {
 }
 
 function showForm(view, message = "") {
+  dashboard.hide();
   mode = view;
   const [title, intro, action] = views[mode];
   document.title = action + " · Bluefire";
@@ -59,6 +62,7 @@ function showForm(view, message = "") {
 
 function showHome() {
   mode = "home";
+  dashboard.check();
   document.title = "Home · Bluefire";
   form.reset();
   revealPassword(false);
@@ -97,6 +101,7 @@ export async function start(projectUrl, publishableKey) {
     }
   });
 
+  dashboard = adminDashboard(auth, projectUrl, publishableKey);
   $("#reveal").onclick = () => revealPassword(password.type === "password");
   toggle.onclick = () => {
     showForm(mode === "login" ? "signup" : "login");

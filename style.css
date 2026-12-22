@@ -295,3 +295,37 @@ label { font-size: 14px; font-weight: 600; }
   .options, .remember { font-size: 13px; }
   .remember { gap: 6px; }
 }
+
+#admin-open { padding: 0 16px; }
+#admin {
+  color: inherit;
+  background: #0e1839;
+  width: min(660px, 94vw);
+  max-height: 85svh;
+  border: 1px solid #556ca0;
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 30px);
+  box-shadow: 0 24px 80px #010821aa;
+}
+#admin::backdrop { background: #03092899; backdrop-filter: blur(7px); }
+#admin-title { margin: 0; font: 38px/1 "Jersey 10", monospace; }
+.admin-bar, #members li { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.admin-bar + .admin-bar { margin: 18px 0 12px; color: #bacdf3; }
+#members { padding: 0; margin: 0; }
+#members li { padding: 16px 0; border-top: 1px solid #324368; flex-wrap: wrap; }
+#members div { flex: 1; min-width: 130px; overflow-wrap: anywhere; }
+#members span { color: #8edaff; font-size: 14px; }
+#admin button {
+  font-size: 14px;
+  border: 1px solid #536da5;
+  border-radius: 9px;
+  padding: 8px 12px;
+  background: #1d315e;
+}
+#admin button:hover { background: #2c4784; }
+#admin button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 650px) {
+  #admin-open { position: absolute; top: 100%; right: 16px; }
+  #admin-title { font-size: 30px; }
+  #members div { flex-basis: 100%; }
+}

@@ -34,9 +34,28 @@
           <path class="on" d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>
         </svg>
       </button>
+      <button id="admin-open" type="button" hidden>Admin dashboard</button>
       <button type="button" id="logout" hidden>Log out</button>
     </div>
   </header>
+
+  <dialog id="admin" aria-labelledby="admin-title">
+    <div class="admin-bar">
+      <h2 id="admin-title">Admin dashboard</h2>
+      <button id="admin-close" aria-label="Close dashboard">✕</button>
+    </div>
+    <div class="admin-bar">
+      <span id="member-count"></span>
+      <button id="refresh">Refresh</button>
+    </div>
+    <p id="admin-status" role="status"></p>
+    <ul id="members"></ul>
+    <nav class="admin-bar" aria-label="Member pages" hidden>
+      <button id="previous">Previous</button>
+      <span id="page"></span>
+      <button id="next">Next</button>
+    </nav>
+  </dialog>
 
   <main>
     <section class="panel" aria-labelledby="heading" hidden>

@@ -6,21 +6,25 @@
   <meta name="theme-color" content="#080f32">
   <title>Log in · Bluefire</title>
   <link rel="icon" href="assets/flame.svg">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script src="login.js?v=2" type="module"></script>
+  <script src="campsite.js" defer></script>
   <script src="scene.js" defer></script>
 </head>
 <body>
   <div class="landscape" aria-hidden="true">
-    <div class="scene">
-      <div class="fire"></div>
-      <div class="embers"><i></i><i></i><i></i><i></i></div>
-    </div>
+    <div class="firelight"></div>
+    <canvas id="fire" width="74" height="80"></canvas>
+    <canvas id="sky" width="640" height="360"></canvas>
   </div>
 
   <header>
     <div class="brand"><img src="assets/flame.svg" alt="" width="34" height="40">Bluefire</div>
     <div class="controls">
+      <button type="button" class="icon-button" id="theme" aria-label="Switch to light mode">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9.2 9.2 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg>
+      </button>
       <button class="icon-button" id="sound" type="button" aria-label="Ambient sound" aria-pressed="false" title="Turn sound on" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M11 4 5.5 9H2v6h3.5l5.5 5z"/>
@@ -117,5 +121,10 @@
     </section>
     <noscript>Enable JavaScript to log in to Bluefire.</noscript>
   </main>
+  <button id="motion">
+    <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3.6"/></svg>
+    <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z" fill="currentColor"/></svg>
+    <span>Pause scene</span>
+  </button>
 </body>
 </html>

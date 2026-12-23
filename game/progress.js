@@ -1,3 +1,4 @@
+import { makeProfile, realms } from "./journey.js";
 import { World, spells } from "./world.js";
 
 const numbers = (obj, fields) => fields.every((key) => Number.isFinite(obj?.[key]));
@@ -8,7 +9,18 @@ const entities = {
   towers: ["shot"],
   meteors: ["life"],
   bolts: ["vx", "vy", "life", "damage"],
-  enemies: ["hp", "max", "radius", "damage", "speed", "attack", "flash", "frozen", "warmup", "pulse"],
+  enemies: [
+    "hp",
+    "max",
+    "radius",
+    "damage",
+    "speed",
+    "attack",
+    "flash",
+    "frozen",
+    "warmup",
+    "pulse",
+  ],
 };
 
 function restore(state) {
@@ -48,10 +60,33 @@ function restore(state) {
   )
     return null;
 
+  if (!Number.isSafeInteger(state.day) || state.day < 1) return null;
+  if (
+    state.hazards !== undefined &&
+    (!Array.isArray(state.hazards) ||
+      !state.hazards.every(
+        (h) =>
+          numbers(h, ["x", "y", "life"]) &&
+          h.life > 0 &&
+          (h.type === "orb" ? numbers(h, ["vx", "vy"]) : ["ice", "thorn", "lava"].includes(h.type)),
+      ))
+  )
+    return null;
+
   // Keep the World prototype, random function and empty one-frame event queue.
   for (const key of [...Object.keys(game), "center", "meteorTimer"]) {
     if (key !== "random" && key !== "events" && Object.hasOwn(state, key)) game[key] = state[key];
   }
+  // Credit older runs with the progress we can infer from their checkpoint.
+  game.profile = makeProfile(
+    state.profile ?? {
+      stats: { kills: game.kills, nights: game.survived, towers: game.towers.length },
+    },
+  );
+  game.profile.highest = Math.max(
+    game.profile.highest,
+    Math.min(realms.length - 1, Math.floor((game.day - 1) / 5)),
+  );
   return game;
 }
 
@@ -91,8 +126,11 @@ export async function openSlot(auth, projectUrl, publishableKey, request = fetch
   const [row] = await api(
     "bluefire_progress?select=revision,best,run&player=eq." + encodeURIComponent(owner),
   );
-  const saved = restore(row?.run);
-  if (row?.run != null && !saved) throw new Error("This save is unreadable. It has not been replaced.");
+  // Retain the journal after a defeat in the existing per-account JSON column.
+  const finished = row?.run?.finished === true;
+  const saved = finished ? null : restore(row?.run);
+  if (row?.run != null && !saved && !finished)
+    throw new Error("This save is unreadable. It has not been replaced.");
   let revision = row?.revision ?? null;
   let best = row?.best ?? 0;
   let pending, inFlight, sending;
@@ -115,12 +153,12 @@ export async function openSlot(auth, projectUrl, publishableKey, request = fetch
     pending = {
       next_revision: crypto.randomUUID(),
       high_score: best,
-      checkpoint: game.over ? null : structuredClone(state),
+      checkpoint: structuredClone(game.over ? { finished: true, profile: game.profile } : state),
     };
     sending ??= flush().finally(() => {
       sending = null;
     });
     return sending;
   }
-  return { saved, best, write };
+  return { saved, best, write, profile: saved?.profile ?? makeProfile(row?.run?.profile) };
 }

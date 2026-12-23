@@ -1,3 +1,5 @@
+import { attack, advanceHazards } from "./guardians.js";
+import { record, makeProfile, realmIndex, realms } from "./journey.js";
 // All gameplay uses world coordinates and seconds. No DOM, input devices or rendering.
 export const W = 1280,
   H = 800;
@@ -25,17 +27,19 @@ function nearest(origin, list, range) {
 }
 
 export class World {
-  constructor(random = Math.random) {
+  constructor(random = Math.random, profile = makeProfile()) {
     this.random = random;
+    this.profile = profile;
+    this.hazards = [];
     this.player = { x: 640, y: 475, rush: 0, hp: 100, angle: 0, shot: 0, dash: 0, invincible: 0 };
     this.fire = { x: 640, y: 390, hp: 100 };
-    this.day = 1;
+    this.day = 1 + profile.start * 5;
     this.night = false;
     this.time = 0;
     this.left = 120;
-    this.shards = 2;
+    this.shards = 2 + profile.start * 3;
     this.kills = this.score = this.survived = 0;
-    this.level = 1;
+    this.level = 1 + profile.start * 3;
     this.stars = [];
     this.meteors = [];
     this.enemies = [];
@@ -67,14 +71,21 @@ export class World {
     const x = side < 2 ? (side ? W - 44 : 44) : 110 + r() * (W - 220);
     const y = side >= 2 ? (side === 2 ? 74 : H - 74) : 110 + r() * (H - 220);
     const roll = r();
-    const kind = boss ? "boss" : roll < 0.28 ? "bat" : roll > 0.81 && this.night ? "brute" : "shade";
+    const kind = boss
+      ? "boss"
+      : roll < 0.28
+        ? "bat"
+        : roll > 0.81 && this.night
+          ? "brute"
+          : "shade";
     const [health, speed, radius, damage] = {
       boss: [1600, 22, 42, 15],
       bat: [22, 94, 15, 6],
       brute: [112, 33, 26, 11],
       shade: [40, 55, 18, 7],
     }[kind];
-    const hp = health * (1 + 0.17 * (this.day - 1));
+    // Slow the ramp after the glade so later guardians remain beatable at level 12.
+    const hp = health * (1 + 0.17 * Math.min(4, this.day - 1) + 0.035 * Math.max(0, this.day - 5));
     this.enemies.push({
       x,
       y,
@@ -102,12 +113,14 @@ export class World {
     if (this.day % 5 === 0) this.wave(true);
     this.hint(
       this.day % 5 === 0
-        ? "Eclipse! Defeat the star eater"
+        ? realms[realmIndex(this.day)].boss + " • " + realms[realmIndex(this.day)].attack
         : "Night " + this.day + " • Protect the flame",
     );
   }
   dawn() {
     this.survived++;
+    this.hazards = [];
+    record(this, "nights");
     this.score += 500;
     this.night = false;
     this.left = 120;
@@ -119,7 +132,12 @@ export class World {
     for (const e of this.enemies) this.emit("spark", e, "#ececff");
     this.meteors = [];
     this.enemies = [];
-    this.hint("Dawn • +3 shards and restored health");
+    const realm = realmIndex(this.day);
+    if (realm > this.profile.highest) {
+      this.profile.highest = realm;
+      this.emit("award", this.player, realms[realm].color, "Unlocked • " + realms[realm].name);
+    }
+    this.hint("Dawn in " + realms[realm].name + " • +3 shards and restored health");
   }
   act(action, input = {}) {
     if (this.over) return;
@@ -147,6 +165,7 @@ export class World {
       if (distance(p, this.fire) < 85 || this.towers.some((t) => distance(t, p) < 96))
         return this.hint("Move away from the flame and sentries");
       this.shards -= 3;
+      record(this, "towers");
       this.towers.push({ x: p.x, y: p.y, shot: 0 });
       this.emit("heal", p, "#7ee8ff", "Sentry built");
     }
@@ -154,6 +173,7 @@ export class World {
       const i = this.selected;
       if (!this.charges[i]) return this.hint("Collect a star for a spell");
       this.charges[i]--;
+      record(this, "casts");
       if (i === 0) for (const e of this.enemies) e.frozen = 5;
       if (i === 1)
         for (const e of this.enemies) {
@@ -255,9 +275,7 @@ export class World {
       this.emit("hit", target, "#ff657c", "−" + e.damage);
     }
     if (e.kind === "boss" && (e.pulse -= dt) <= 0) {
-      e.pulse = 6;
-      this.wave();
-      this.emit("cast", e, "#dd57ff");
+      attack(this, e);
     }
   }
   tick(dt, input) {
@@ -267,7 +285,11 @@ export class World {
     this.shield -= dt;
     this.vortex -= dt;
     if ((this.drop -= dt) <= 0 && this.stars.length < 15) {
-      this.star(140 + this.random() * 1000, 145 + this.random() * 500, Math.floor(this.random() * 6));
+      this.star(
+        140 + this.random() * 1000,
+        145 + this.random() * 500,
+        Math.floor(this.random() * 6),
+      );
       this.drop = this.night ? 4 : 2.4;
     }
     if ((this.spawn -= dt) <= 0 && this.enemies.length < 60 && this.left > 0) {
@@ -279,16 +301,21 @@ export class World {
     if (this.night && (this.meteorTimer -= dt) <= 0) {
       this.meteors.push({ x: this.player.x, y: this.player.y, life: 1.65 });
       if (this.day > 1)
-        this.meteors.push({ x: 140 + this.random() * 1000, y: 165 + this.random() * 470, life: 1.65 });
+        this.meteors.push({
+          x: 140 + this.random() * 1000,
+          y: 165 + this.random() * 470,
+          life: 1.65,
+        });
       this.meteorTimer = Math.max(5, 12 - this.day);
       if (this.left > 170) this.hint("Dodge the red circle!");
     }
     this.movePlayer(dt, input);
+    advanceHazards(this, dt);
     const p = this.player;
     this.meteors = this.meteors.filter((m) => {
       m.life -= dt;
       if (m.life > 0) return true;
-      this.emit("cast", m, "#ff632d");
+      this.emit("impact", m, "#ff632d");
       if (distance(m, p) < 87 && p.invincible <= 0 && this.shield <= 0) {
         p.hp = Math.max(0, p.hp - 20);
         p.invincible = 0.6;
@@ -304,6 +331,7 @@ export class World {
       if (s.fall > 0 || distance(p, s) > 36) return true;
       this.shards++;
       this.score += 25;
+      record(this, "stars");
       this.charges[s.kind]++;
       if (this.charges[this.selected] === 0) this.selected = s.kind;
       this.emit("star", s, spells[s.kind][1], "+1 " + spells[s.kind][0]);
@@ -317,13 +345,19 @@ export class World {
       if (!hit) return b.life > 0;
       hit.hp -= b.damage;
       hit.flash = 0.085;
-      this.emit("spark", b, "#a9f8ff");
+      this.emit("spark", b, "#a9f8ff", "−" + b.damage);
       return false;
     });
     for (const e of this.enemies) this.moveEnemy(e, dt);
     this.enemies = this.enemies.filter((e) => {
       if (e.hp > 0) return true;
       this.kills++;
+      record(this, "kills");
+      if (e.kind === "boss") {
+        record(this, "bosses");
+        this.hazards = [];
+        this.emit("impact", e, realms[realmIndex(this.day)].color, "Guardian defeated");
+      }
       this.score += e.kind === "boss" ? 1000 : 10;
       this.emit("kill", e, "#ed87ff");
       if (this.kills % 20 === 0 && this.level < 12)

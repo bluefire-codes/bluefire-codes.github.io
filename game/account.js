@@ -1,6 +1,6 @@
 import { AuthClient } from "../assets/supabase-auth.js";
 import { projectUrl, publishableKey } from "../auth-config.js";
-import { openSlot } from "./progress.js?v=account1";
+import { openSlot } from "./progress.js?v=realms1";
 
 // Only Supabase login credentials use browser storage, matching the launcher.
 // The game never stores a checkpoint or high score there.

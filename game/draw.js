@@ -1,7 +1,16 @@
 import { W, H, spells, distance } from "./world.js";
 
-const map = new Image();
-map.src = "clearing.png";
+import { realmIndex, realms, outfits } from "./journey.js";
+import { radii } from "./guardians.js";
+import { weather } from "./weather.js";
+
+const maps = ["clearing", "frost", "wood", "lava"].map((name) => {
+  const img = new Image();
+  img.src = name + ".png";
+  return img;
+});
+export const ready = Promise.allSettled(maps.map((img) => img.decode()));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const flame = new Image();
 flame.src = "../assets/flame.svg";
 
@@ -64,6 +73,74 @@ const sprites = {
     " kvkkvvvkkvk ",
     "  kkk   kkk  ",
   ],
+  eater: [
+    " k           k ",
+    " kp         pk ",
+    " kpp  kkk  ppk ",
+    "  kppkwwwkppk  ",
+    "k  kvpppppvk  k",
+    "kpkkvvvvvvvkkpk",
+    " kpvkkwwwkkvpk ",
+    "  kkkwwpwwkkk  ",
+    "  kvkkwwwkkvk  ",
+    " kpvvkkkkkvvpk ",
+    "kkppvvvvvvvppkk",
+    "  kvkpppppkvk  ",
+    " kpkkvvpvvkkpk ",
+    " kk  kkvkk  kk ",
+    "       k       ",
+  ],
+  crown: [
+    "       w       ",
+    "   w  wpw  w   ",
+    "  wpw ppv wpw  ",
+    "k  ppvpppvpp  k",
+    "pw vpppppppv wp",
+    "vpkvkkkkkkkvkpv",
+    " pkkwppkppwkkp ",
+    "wvpvkkpkpkkvpvw",
+    "pvpvvkkkkkvvpvp",
+    "vkppvvpwpvvppkv",
+    "kpkkvwpvpwvkkpk",
+    "kwk vpvvvpv kwk",
+    " k  vvvkvvv  k ",
+    "   wpvk kvpw   ",
+    "   kk     kk   ",
+  ],
+  queen: [
+    " p   p   p   p ",
+    " kv  kp pk  vk ",
+    "  kpkppwppkpk  ",
+    "p  kvpppppvk  p",
+    "kpvkvvkkkvvkvpk",
+    " kvvkwkkkwkvvk ",
+    "   kvkkwkkvk   ",
+    " kpkkvpppvkkpk ",
+    "pvvkvvkpkvvkvvp",
+    " kkvppvwvppvkk ",
+    "  kvpvvpvvpvk  ",
+    " kvpvkvvvkvpvk ",
+    "kpvkkvpppvkkvpk",
+    " kk kvvkvvk kk ",
+    "    kkk kkk    ",
+  ],
+  wyrm: [
+    "k             k",
+    "kp k       k pk",
+    "kppkpk   kpkppk",
+    "kppkpvkkkvpkppk",
+    "kvvkvpppppvkvvk",
+    "kvpkvkkkkkvkpvk",
+    "kvvkpwykywpkvvk",
+    "kpkkvpppppvkkpk",
+    "kk  kpkkkpk  kk",
+    "   kpvwwwvpk   ",
+    "  kpvvyyyvvpk  ",
+    "  kk kpoopk kk ",
+    "   pk vvvk  pk ",
+    "   kk  kvkkvk  ",
+    "        kppk   ",
+  ],
   tower: [
     "     w     ",
     "    wcw    ",
@@ -108,9 +185,32 @@ const palette = {
   s: "#aec1ef",
   g: "#52508f",
 };
+const guardians = ["eater", "crown", "queen", "wyrm"];
+sprites.fox = [
+  "k             k",
+  "kok  kkkkk  kok",
+  "kooyyyyyyyyyook",
+  " koyyywwwyyyok ",
+  "  kyykwywkyyk  ",
+  "  kwwwwkwwwwk  ",
+  "   kwwwwwwwk   ",
+  "    kkkkkkk    ",
+  ...sprites.hero.slice(8),
+];
+sprites.owl = [
+  "kk           kk",
+  " kykkyyyyykkyk ",
+  "  kyyyyyyyyyk  ",
+  " kykkkyyykkkyk ",
+  " kykwwkykwwkyk ",
+  " kykwwkykwwkyk ",
+  " kyykkyoykkyyk ",
+  "  kyyyyyyyyyk  ",
+  ...sprites.hero.slice(8),
+];
 const cache = new Map();
-function sprite(ctx, id, x, y, size, color = "", flip = false) {
-  const key = id + color;
+function sprite(ctx, id, x, y, size, color = "", flip = false, robe = null) {
+  const key = id + color + (robe?.name ?? "");
   if (!cache.has(key)) {
     const rows = sprites[id],
       tile = document.createElement("canvas");
@@ -118,7 +218,8 @@ function sprite(ctx, id, x, y, size, color = "", flip = false) {
     tile.height = rows.length;
     const c = tile.getContext("2d");
     const colors = { ...palette, n: color, l: color };
-    if (color && id !== "star") Object.assign(colors, { p: color, v: "#822755" });
+    if (robe) Object.assign(colors, { y: color, c: robe.color, b: robe.base });
+    else if (color && id !== "star") Object.assign(colors, { p: color, v: "#822755" });
     rows.forEach((row, j) =>
       Array.from(row).forEach((code, i) => {
         if (code === " ") return;
@@ -142,9 +243,22 @@ function sprite(ctx, id, x, y, size, color = "", flip = false) {
   ctx.restore();
 }
 
+export function drawMage(ctx, profile, x, y, size, flip = false) {
+  sprite(
+    ctx,
+    ["hero", "fox", "owl"][profile.skin],
+    x,
+    y,
+    size,
+    outfits.skin[profile.skin].color,
+    flip,
+    outfits.robe[profile.robe],
+  );
+}
 export function createRenderer(canvas) {
   const c = canvas.getContext("2d");
   let width, height, scale, ox, oy;
+  let shake = 0;
   const particles = [],
     labels = [];
   const glows = new Map();
@@ -184,8 +298,16 @@ export function createRenderer(canvas) {
   }
   function effects(event) {
     const { x, y, color, type, text } = event;
+    if (type === "award") return;
+    if (!reduced.matches && (type === "hit" || type === "impact")) shake = type === "hit" ? 7 : 4;
     if (text && type !== "hint") labels.push({ x, y: y - 33, text, color, life: 1 });
-    if (type === "cast" || type === "heal" || type === "dash")
+    if (
+      type === "impact" ||
+      type === "kill" ||
+      type === "cast" ||
+      type === "heal" ||
+      type === "dash"
+    )
       particles.push({ x, y, color, life: 0.55, ring: true });
     if (type === "shot" || type === "hint") return;
     for (let i = 0; i < (type === "trail" ? 2 : type === "spark" ? 5 : 18); i++) {
@@ -205,10 +327,16 @@ export function createRenderer(canvas) {
     const p = g.player,
       t = g.time,
       f = g.fire;
+    const region = realmIndex(g.day);
+    const map = maps[region].naturalWidth ? maps[region] : maps[0];
+    const magic = outfits.magic[g.profile.magic].color;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     const ratio = Math.min(devicePixelRatio, 2);
-    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    if (
+      canvas.width !== Math.round(width * ratio) ||
+      canvas.height !== Math.round(height * ratio)
+    ) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
     }
@@ -228,7 +356,8 @@ export function createRenderer(canvas) {
       c.fillStyle = "#03081ad9";
       c.fillRect(0, 0, width, height);
     }
-    c.translate(ox, oy);
+    shake = Math.max(0, shake - dt * 28);
+    c.translate(ox + shake * Math.sin(t * 105), oy + shake * Math.cos(t * 133));
     c.scale(scale, scale);
     if (map.naturalWidth) c.drawImage(map, 0, 0, W, H);
     c.imageSmoothingEnabled = false;
@@ -237,9 +366,48 @@ export function createRenderer(canvas) {
     for (let i = 0; i < 55; i++) {
       c.fillStyle = i % 3 ? "#8cfff3" : "#fff9ab";
       c.globalAlpha = 0.42 + 0.38 * Math.sin(t * 1.9 + i);
-      c.fillRect(((i * 193) % W) + Math.sin(i + t) * 6, ((i * i * 77) % H) + Math.cos(i + t) * 8, 3, 3);
+      c.fillRect(
+        ((i * 193) % W) + Math.sin(i + t) * 6,
+        ((i * i * 77) % H) + Math.cos(i + t) * 8,
+        3,
+        3,
+      );
     }
     c.globalAlpha = 1;
+    weather(c, t, region, reduced.matches);
+    for (const h of g.hazards) {
+      const { x, y, type, life } = h;
+      const color = realms[region].color;
+      const r = radii[type];
+      if (type === "orb") {
+        glow(x, y, 40, color);
+        ring(x, y, 12, color, 5);
+        c.fillStyle = "#fff";
+        c.fillRect(x - 4, y - 4, 8, 8);
+      } else if (type === "ice") {
+        c.fillStyle = color + "55";
+        c.fillRect(x - r, 0, r * 2, H);
+        c.fillRect(0, y - r, W, r * 2);
+        c.fillStyle = "#dcffff";
+        for (const edge of [-1, 1]) {
+          c.fillRect(x + (edge * r * life) / 1.6, 0, 3, H);
+          c.fillRect(0, y + (edge * r * life) / 1.6, W, 3);
+        }
+      } else {
+        c.fillStyle = color + "45";
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+        ring(x, y, r, color, 4);
+        ring(x, y, r * Math.min(1, life / 1.4), "#ffedca", 2);
+        if (type === "thorn")
+          for (let j = 0; j < 12; j++) {
+            const a = (j * Math.PI) / 6;
+            c.fillStyle = color;
+            c.fillRect(x + r * Math.cos(a) - 4, y + r * Math.sin(a) - 4, 8, 8);
+          }
+      }
+    }
     for (const s of g.stars) {
       const color = spells[s.kind][1],
         bob = Math.sin(t * 3 + s.x) * 4;
@@ -314,11 +482,11 @@ export function createRenderer(canvas) {
       if (e.flash > 0) c.filter = "brightness(3)";
       sprite(
         c,
-        boss ? "brute" : e.kind,
+        boss ? guardians[region] : e.kind,
         e.x,
         e.y + bob,
         boss ? 7 : e.kind === "brute" ? 4 : 3,
-        boss ? "#ff4480" : "",
+        boss ? realms[region].color : "",
       );
       c.filter = "none";
       c.globalAlpha = 1;
@@ -326,23 +494,32 @@ export function createRenderer(canvas) {
       if (e.hp < e.max || boss) meter(e, e.y - e.radius - 13, "#ff508d", boss ? 105 : 40);
     }
     shadow(p.x, p.y + 20, 22);
-    glow(p.x, p.y, 44, "#37cfff");
+    glow(p.x, p.y, 50, magic);
+    if (g.profile.magic)
+      for (let i = 0; i < 4; i++) {
+        const a = t * 2 + (i * Math.PI) / 2;
+        const x = p.x + Math.cos(a) * 34,
+          y = p.y + Math.sin(a) * 28;
+        glow(x, y, 14, magic);
+        if (g.profile.magic === 1) sprite(c, "star", x, y, 0.9, magic);
+        else ring(x, y, 4, magic, 3);
+      }
     const bob = p.moving ? Math.sin(t * 19) * 3 : Math.sin(t * 4);
     const flip = Math.cos(p.angle) < 0;
     c.fillStyle = "#fff5a2";
     c.fillRect(p.x + (flip ? -26 : 23), p.y - 15 + bob, 5, 32);
     sprite(c, "star", p.x + (flip ? -24 : 25), p.y - 20 + bob, 1.6, "#ffb528");
     c.globalAlpha = p.invincible > 0 ? 0.55 : 1;
-    sprite(c, "hero", p.x, p.y - 3 + bob, 3, "", flip);
+    drawMage(c, g.profile, p.x, p.y - 3 + bob, 3, flip);
     c.globalAlpha = 1;
     if (g.shield > 0) {
       ring(p.x, p.y, 41, "#b9f9ff", 3);
       ring(f.x, f.y, 73, "#b9f9ff", 3);
     }
     for (const b of g.bolts) {
-      glow(b.x, b.y, 24, b.sentry ? "#bd79ff" : "#37edff");
+      glow(b.x, b.y, 30, b.sentry ? "#bd79ff" : magic);
       for (let i = 3; i >= 0; i--) {
-        c.fillStyle = i ? (b.sentry ? "#ce9dff" : "#56daff") : "#fff";
+        c.fillStyle = i ? (b.sentry ? "#ce9dff" : magic) : "#fff";
         c.fillRect(b.x - 5 - b.vx * i * 0.009, b.y - 5 - b.vy * i * 0.009, 10 - 2 * i, 10 - 2 * i);
       }
     }
@@ -417,6 +594,7 @@ export function createRenderer(canvas) {
     effects,
     point: (x, y) => ({ x: (x - ox) / scale, y: (y - oy) / scale }),
     reset() {
+      shake = 0;
       particles.length = labels.length = 0;
     },
   };

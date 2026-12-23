@@ -1,6 +1,9 @@
 import { World, spells } from "./world.js";
-import { loadAccount } from "./account.js";
-import { createRenderer } from "./draw.js";
+import { loadAccount } from "./account.js?v=realms1";
+import { realmIndex, realms } from "./journey.js";
+import { journal } from "./journal.js";
+import { soundtrack } from "./music.js";
+import { createRenderer, ready } from "./draw.js";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("canvas"),
@@ -9,24 +12,27 @@ const view = createRenderer(canvas);
 const keys = new Set();
 const input = { x: 0, y: 0, aim: null };
 const loading = $("#loading");
+const loadArt = Promise.all([ready, new Promise((resolve) => setTimeout(resolve, 650))]);
 let slot;
 let guest = "Unsaved run • Sign in from Home to save";
 try {
   slot = await loadAccount();
 } catch (error) {
+  loading.classList.add("load-error");
   guest = "Unsaved run • Reload to retry account access";
   $("#reload").onclick = () => location.reload();
   loading.querySelector("p").textContent = "Couldn’t load account progress. " + error.message;
   loading.querySelector(".menu").hidden = false;
   await new Promise((resolve) => ($("#unsaved").onclick = resolve));
 }
+await loadArt;
 loading.close();
 if (!slot) {
   $("#save-error").hidden = false;
   $("#save-error").textContent = "Unsaved run";
   $("#save-error").classList.add("guest");
 }
-let game = slot?.saved ?? new World(),
+let game = slot?.saved ?? new World(Math.random, slot?.profile),
   nextSave = game.time + 10,
   menu,
   last,
@@ -35,11 +41,25 @@ let game = slot?.saved ?? new World(),
   drag,
   audio,
   muted = true;
+
+let music;
+let awardUntil = 0;
+const awards = [];
 let best = slot?.best ?? 0;
 let saving;
 let failed = false;
 
-const notes = { shot: 580, star: 1046, heal: 784, hit: 89, kill: 190, dash: 400, cast: 660 };
+const notes = {
+  impact: 78,
+  award: 1244,
+  shot: 580,
+  star: 1046,
+  heal: 784,
+  hit: 89,
+  kill: 190,
+  dash: 400,
+  cast: 660,
+};
 function sound(type) {
   if (muted || !notes[type]) return;
   const osc = audio.createOscillator(),
@@ -48,7 +68,10 @@ function sound(type) {
   const short = type === "shot";
   osc.type = short ? "sine" : "triangle";
   osc.frequency.value = notes[type];
-  osc.frequency.exponentialRampToValueAtTime(notes[type] * (type === "star" ? 1.5 : 0.45), t + 0.11);
+  osc.frequency.exponentialRampToValueAtTime(
+    notes[type] * (type === "star" ? 1.5 : 0.45),
+    t + 0.11,
+  );
   gain.gain.value = short ? 0.035 : 0.105;
   gain.gain.exponentialRampToValueAtTime(0.0001, t + (short ? 0.09 : 0.27));
   osc.connect(gain).connect(audio.destination);
@@ -59,16 +82,35 @@ $("#audio").hidden = !window.AudioContext;
 $("#audio").onclick = () => {
   audio ??= new AudioContext();
   audio.resume();
+  music ??= soundtrack(audio);
   muted = !muted;
   $("#audio").textContent = muted ? "Sound off" : "Sound on";
   sound("star");
 };
 
 function text(selector, value) {
+  if (selector === "#save-status") $("#journal-status").textContent = value;
   const element = $(selector);
   if (element.textContent !== String(value)) element.textContent = value;
 }
 function hud() {
+  const realm = realms[realmIndex(game.day)];
+  text("#region", realm.name);
+  const boss = game.enemies.find((e) => e.kind === "boss");
+  $("#guardian").hidden = !boss;
+  if (boss) {
+    text("#guardian b", realm.boss);
+    $("#guardian progress").value = boss.hp / boss.max;
+    $("#guardian").style.setProperty("--boss", realm.color);
+  }
+  if (game.time >= awardUntil) {
+    $("#award").hidden = !awards.length;
+    if (awards.length) {
+      text("#award", awards.shift());
+      awardUntil = game.time + 3;
+    }
+  }
+  music?.(muted || menu || game.over ? null : boss ? "boss" : game.night ? "night" : "day");
   $("#hp").value = game.player.hp;
   $("#fire").value = game.fire.hp;
   text("#health", game.player.hp);
@@ -139,7 +181,22 @@ $("#game-menu a").onclick = async (event) => {
   if (!failed || confirm("Leave without saving your latest progress?")) location.assign("../");
 };
 
+const journalDialog = $("#journal");
+function showJournal() {
+  if (!menu) open("pause");
+  journal(game, checkpoint);
+  journalDialog.showModal();
+  journalDialog.scrollTop = 0;
+}
+$("#journal-open").onclick = showJournal;
+$("#journal-menu").onclick = showJournal;
+$("#journal-close").onclick = () => journalDialog.close();
+journalDialog.onclose = () => {
+  view.render(game, 0);
+};
+
 function open(mode) {
+  music?.(null);
   menu = mode;
   stopInput();
 
@@ -205,7 +262,9 @@ function open(mode) {
 }
 function resume(fresh = false) {
   if (fresh || game.over) {
-    game = new World();
+    game = new World(Math.random, game.profile);
+    awards.length = 0;
+    awardUntil = 0;
     view.reset();
     hintUntil = 0;
     accumulator = 0;
@@ -218,7 +277,10 @@ function resume(fresh = false) {
 }
 $("#resume").onclick = () => resume();
 $("#new-run").onclick = () => {
-  if (window.confirm("Replace your saved run and start from Day 1?")) resume(true);
+  if (
+    window.confirm("Replace your saved run and start in " + realms[game.profile.start].name + "?")
+  )
+    resume(true);
 };
 dialog.oncancel = (e) => {
   e.preventDefault();
@@ -240,6 +302,11 @@ function keyboard() {
 }
 window.addEventListener("keydown", (e) => {
   if (menu || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === "KeyJ") {
+    e.preventDefault();
+    if (!e.repeat) showJournal();
+    return;
+  }
   if (e.code === "Escape" || e.code === "Tab") {
     e.preventDefault();
     if (!e.repeat) open(e.code === "Tab" ? "book" : "pause");
@@ -308,6 +375,7 @@ function frame(now) {
       accumulator -= 1 / 60;
     }
     for (const event of game.events) {
+      if (event.type === "award") awards.push(event.text);
       if (event.type === "hint") {
         text("#hint", event.text);
         hintUntil = game.time + 2.7;
@@ -315,11 +383,12 @@ function frame(now) {
       view.effects(event);
       sound(event.type);
     }
+    const earnedReward = game.events.some((event) => event.type === "award");
     game.events.length = 0;
     view.render(game, dt);
     hud();
     if (game.over) open("over");
-    else if (wasNight !== game.night || game.time >= nextSave) checkpoint();
+    else if (earnedReward || wasNight !== game.night || game.time >= nextSave) checkpoint();
   }
   last = now;
   requestAnimationFrame(frame);

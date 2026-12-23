@@ -78,13 +78,15 @@ function sound(type) {
   osc.start();
   osc.stop(t + 0.3);
 }
-$("#audio").hidden = !window.AudioContext;
-$("#audio").onclick = () => {
+const audioButton = $("#audio");
+audioButton.hidden = !window.AudioContext;
+audioButton.onclick = () => {
   audio ??= new AudioContext();
   audio.resume();
   music ??= soundtrack(audio);
   muted = !muted;
-  $("#audio").textContent = muted ? "Sound off" : "Sound on";
+  audioButton.setAttribute("aria-pressed", String(!muted));
+  audioButton.title = muted ? "Turn sound on" : "Turn sound off";
   sound("star");
 };
 
@@ -204,7 +206,6 @@ function open(mode) {
     over = mode === "over",
     returning = mode === "continue";
   if (!returning) checkpoint();
-  else text("#save-status", "Loaded from your account");
   $("#save-status").hidden = book;
   $("#new-run").hidden = !returning;
   text(

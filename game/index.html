@@ -6,11 +6,11 @@
     <title>The Last Star · Bluefire</title>
     <link rel="icon" href="../assets/flame.svg" />
     <link rel="preload" href="clearing.png" as="image" />
-    <link rel="stylesheet" href="play.css?v=realms1" />
+    <link rel="stylesheet" href="play.css?v=realms2" />
     <script type="importmap">
       { "imports": { "./draw.js": "./draw.js?v=realms1", "./world.js": "./world.js?v=realms1" } }
     </script>
-    <script type="module" src="play.js?v=realms1"></script>
+    <script type="module" src="play.js?v=realms2"></script>
   </head>
   <body>
     <canvas aria-label="The Last Star survival arena"></canvas>
@@ -53,6 +53,14 @@
           >
             <path d="M6 3h14v18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM3 18q0-3 3-3h14M7 3v12" />
             <path d="m13 5 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+        <button class="plate" id="audio" aria-label="Game sound" aria-pressed="false" title="Turn sound on" hidden>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 4 5.5 9H2v6h3.5l5.5 5z" />
+            <path class="off" d="m16 10 5 5m0-5-5 5" />
+            <path class="on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
           </svg>
         </button>
         <button class="plate" id="pause" aria-label="Pause and help">
@@ -138,7 +146,6 @@
         <button id="new-run" hidden>New run</button>
         <button id="retry" hidden>Retry save</button>
         <button id="journal-menu">Journal</button>
-        <button id="audio">Sound off</button>
         <a href="../">Home</a>
       </div>
     </dialog>

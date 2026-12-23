@@ -318,6 +318,10 @@ p {
   text-align: center;
   pointer-events: none;
 }
+#save-status:empty,
+#journal-status:empty {
+  display: none;
+}
 #save-status {
   color: #93eaff;
   font-size: 14px;
@@ -475,7 +479,7 @@ a:hover {
 @media (max-width: 1000px) {
   #save-error.guest {
     bottom: auto;
-    top: 66px;
+    top: 88px;
     right: 6px;
   }
 }
@@ -523,12 +527,23 @@ a:hover {
 .load-error .loading-flame::before {
   animation: none;
 }
+#audio,
 #journal-open {
   width: 48px;
   height: 48px;
-  color: #ffe084;
   display: grid;
   place-items: center;
+}
+#journal-open {
+  color: #ffe084;
+}
+#audio[aria-pressed="true"] {
+  color: #8feaff;
+  border-color: #69d8ff;
+}
+#audio[aria-pressed="true"] .off,
+#audio[aria-pressed="false"] .on {
+  display: none;
 }
 #region {
   display: block;
@@ -696,6 +711,7 @@ fieldset button:disabled {
     font-size: 10px;
     letter-spacing: 0;
   }
+  #audio,
   #journal-open {
     width: 35px;
     height: 39px;
@@ -716,6 +732,11 @@ fieldset button:disabled {
   }
 }
 @media (max-width: 535px) {
+  #audio {
+    position: absolute;
+    right: 8px;
+    top: 55px;
+  }
   #journal-open {
     position: absolute;
     right: 8px;
@@ -725,6 +746,8 @@ fieldset button:disabled {
     width: 58vw;
   }
   #save-error.guest {
+    right: auto;
+    left: 8px;
     font-size: 10px;
   }
 }

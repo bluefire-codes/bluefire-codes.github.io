@@ -1,4 +1,6 @@
 import { World, spells } from "./world.js";
+import { projectUrl } from "../auth-config.js";
+import { openSlot } from "./progress.js";
 import { createRenderer } from "./draw.js";
 
 const $ = (s) => document.querySelector(s);
@@ -8,7 +10,9 @@ const view = createRenderer(canvas);
 const keys = new Set();
 const input = { x: 0, y: 0, aim: null };
 const scoresKey = "bluefire.lastStar.best";
-let game,
+const slot = openSlot(projectUrl, window);
+let game = slot.saved ?? new World(),
+  nextSave = game.time + 2,
   menu,
   last,
   accumulator = 0,
@@ -97,13 +101,25 @@ function stopInput() {
   input.aim = null;
   $("#stick").hidden = true;
 }
+function checkpoint() {
+  const ok = slot.write(game);
+  nextSave = game.time + 2;
+  $("#save-error").hidden = ok;
+  text("#save-status", ok ? "Saved in this browser" : "Couldn’t save. Check browser storage or other game tabs.");
+}
+
 function open(mode) {
   menu = mode;
   stopInput();
   saveScore();
   const book = mode === "book",
-    over = mode === "over";
-  text("h1", over ? game.over : book ? "Star spells" : "Paused");
+    over = mode === "over",
+    returning = mode === "continue";
+  if (!returning) checkpoint();
+  else text("#save-status", "Saved in this browser");
+  $("#save-status").hidden = book || (over && $("#save-error").hidden);
+  $("#new-run").hidden = !returning;
+  text("h1", returning ? (game.night ? "Night " : "Day ") + game.day : over ? game.over : book ? "Star spells" : "Paused");
   text(
     "#stats",
     "Nights survived: " +
@@ -120,9 +136,9 @@ function open(mode) {
     "#record",
     book ? "Choose a charged star, then use Cast." : "Best on this browser • " + best + " pts",
   );
-  $("#help").hidden = book || over;
+  $("#help").hidden = book || over || returning;
   $("#spells").hidden = !book;
-  text("#resume", over ? "Play again" : "Resume");
+  text("#resume", returning ? "Continue" : over ? "Play again" : "Resume");
   if (book) {
     $("#spells").replaceChildren(
       ...spells.map(([name, color, description], i) => {
@@ -143,19 +159,23 @@ function open(mode) {
   dialog.showModal();
   $("#resume").focus();
 }
-function resume() {
-  if (game.over) {
+function resume(fresh = false) {
+  if (fresh || game.over) {
     game = new World();
     view.reset();
     hintUntil = 0;
     accumulator = 0;
+    checkpoint();
   }
   menu = null;
   dialog.close();
   last = performance.now();
   hud();
 }
-$("#resume").onclick = resume;
+$("#resume").onclick = () => resume();
+$("#new-run").onclick = () => {
+  if (window.confirm("Replace your saved run and start from Day 1?")) resume(true);
+};
 dialog.oncancel = (e) => {
   e.preventDefault();
   if (!game.over) resume();
@@ -222,10 +242,14 @@ canvas.onlostpointercapture = (e) => {
   $("#stick").hidden = true;
   keyboard();
 };
-window.addEventListener("blur", () => {
+function pauseForExit() {
   if (!menu) open("pause");
+}
+window.addEventListener("blur", pauseForExit);
+window.addEventListener("pagehide", pauseForExit);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pauseForExit();
 });
-window.addEventListener("pagehide", saveScore);
 
 function frame(now) {
   if (!menu) {
@@ -247,10 +271,18 @@ function frame(now) {
     view.render(game, dt);
     hud();
     if (game.over) open("over");
+    else if (game.time >= nextSave) checkpoint();
   }
   last = now;
   requestAnimationFrame(frame);
 }
-game = new World();
+if (slot.saved) {
+  hud();
+  view.render(game, 0);
+  window.addEventListener("load", () => {
+    if (menu === "continue") view.render(game, 0);
+  });
+  open("continue");
+}
 last = performance.now();
 requestAnimationFrame(frame);

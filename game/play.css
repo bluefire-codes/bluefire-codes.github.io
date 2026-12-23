@@ -305,7 +305,25 @@ p {
 #help {
   text-align: left;
 }
+#save-error {
+  position: fixed;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #491e30;
+  text-align: center;
+  pointer-events: none;
+}
+#save-status {
+  color: #93eaff;
+  font-size: 14px;
+}
 .menu {
+  flex-wrap: wrap;
   justify-content: center;
   margin-top: 20px;
 }

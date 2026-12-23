@@ -38,6 +38,7 @@
         </button>
       </div>
     </header>
+    <div id="save-error" role="status" hidden>Progress isn’t saving. Check storage or other game tabs.</div>
     <div id="hint" role="status"></div>
     <div id="stick" hidden><i></i></div>
     <footer>
@@ -70,8 +71,12 @@
       </div>
       <div id="spells"></div>
       <p id="record"></p>
+      <p id="save-status" hidden></p>
       <div class="menu">
-        <button id="resume"></button><button id="audio">Sound off</button><a href="../">Home</a>
+        <button id="resume"></button>
+        <button id="new-run" hidden>New run</button>
+        <button id="audio">Sound off</button>
+        <a href="../">Home</a>
       </div>
     </dialog>
   </body>

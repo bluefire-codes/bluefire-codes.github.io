@@ -309,6 +309,16 @@ label { font-size: 14px; font-weight: 600; }
 #admin-title { margin: 0; font: 38px/1 "Jersey 10", monospace; }
 .admin-bar, #members li { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .admin-bar + .admin-bar { margin: 18px 0 12px; color: #bacdf3; }
+.preview-link { flex-wrap: wrap; }
+.preview-link a {
+  padding: 10px 16px;
+  font-weight: 700;
+  color: white;
+  background: #245ade;
+  border-radius: 9px;
+  text-decoration: none;
+}
+.preview-link a:hover { background: #346cfb; }
 #members { padding: 0; margin: 0; }
 #members li { padding: 16px 0; border-top: 1px solid #324368; flex-wrap: wrap; }
 #members div { flex: 1; min-width: 130px; overflow-wrap: anywhere; }

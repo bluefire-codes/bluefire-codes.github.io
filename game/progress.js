@@ -77,6 +77,11 @@ function restore(state) {
   for (const key of [...Object.keys(game), "center", "meteorTimer"]) {
     if (key !== "random" && key !== "events" && Object.hasOwn(state, key)) game[key] = state[key];
   }
+  // Sentries built before they had health start at full strength.
+  for (const tower of game.towers) {
+    if (!Object.hasOwn(tower, "hp")) tower.hp = 100;
+    if (!count(tower.hp) || tower.hp < 1 || tower.hp > 100) return null;
+  }
   // Credit older runs with the progress we can infer from their checkpoint.
   game.profile = makeProfile(
     state.profile ?? {

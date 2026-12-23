@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { World } from "../game/world.js";
-import { realmIndex, record, daily, earned, makeProfile } from "../game/journey.js";
+import { previewWorld } from "../game/preview.js";
+import { badges, realms, realmIndex, record, daily, earned, makeProfile } from "../game/journey.js";
 import { advanceHazards } from "../game/guardians.js";
 
 const dt = 1 / 60;
@@ -51,3 +52,24 @@ assert.equal(makeProfile(game.profile).robe, 1);
 console.log(
   "Four boss attacks, protection, biome unlocks, badges, daily rewards and equipment passed",
 );
+
+for (const index of realms.keys()) {
+  for (const scene of ["day", "night", "boss"]) {
+    const preview = previewWorld(index, scene);
+    assert.equal(realmIndex(preview.day), index);
+    assert.equal(preview.night, scene !== "day");
+    assert.equal(
+      preview.enemies.some((e) => e.kind === "boss"),
+      scene === "boss",
+    );
+    assert.ok(preview.charges.every((charge) => charge > 0));
+    assert.ok(Object.keys(badges).every((id) => earned(preview.profile, id)));
+  }
+}
+const first = previewWorld(0, "day");
+first.profile.skin = 2;
+const second = previewWorld(2, "boss", first.profile);
+assert.equal(second.profile.skin, 2);
+assert.equal(first.profile.start, 0);
+assert.equal(new World().profile.highest, 0);
+console.log("Admin preview scenes, unlocks and isolated profiles passed");

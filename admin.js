@@ -1,3 +1,31 @@
+export function adminRequests(auth, projectUrl, publishableKey) {
+  // Check the current session on every request. Postgres enforces the role.
+  return async function rpc(name, args = {}) {
+    const { data: { session } } = await auth.getSession();
+    if (!session) throw new Error("Sign in again to check your access.");
+    const response = await fetch(projectUrl + "/rest/v1/rpc/bluefire_" + name, {
+      method: "POST",
+      headers: {
+        apikey: publishableKey,
+        Authorization: "Bearer " + session.access_token,
+        "Content-Type": "application/json"
+      },
+      signal: name === "is_admin" ? AbortSignal.timeout(10000) : undefined,
+      body: JSON.stringify(args)
+    });
+    if (!response.ok) {
+      const reason = {
+        401: "Your session could not be verified. Log out and sign in again.",
+        403: "Supabase denied the role check. Check the database function permissions.",
+        404: "Supabase could not find the role check. Check the setup script result and Data API settings."
+      }[response.status];
+      throw new Error(reason || "The role check failed. Try again in a moment.", { cause: response.status });
+    }
+    const data = response.status === 204 ? null : await response.json();
+    return { data, self: session.user.id };
+  };
+}
+
 export function adminDashboard(auth, projectUrl, publishableKey) {
   const button = document.querySelector("#admin-open");
   const dialog = document.querySelector("#admin");
@@ -11,30 +39,7 @@ export function adminDashboard(auth, projectUrl, publishableKey) {
   let page = 0;
   let generation = 0;
 
-  // Check the current session on every request. Postgres enforces the role.
-  async function rpc(name, args = {}) {
-    const { data: { session } } = await auth.getSession();
-    if (!session) throw new Error("Sign in again to check your access.");
-    const response = await fetch(projectUrl + "/rest/v1/rpc/bluefire_" + name, {
-      method: "POST",
-      headers: {
-        apikey: publishableKey,
-        Authorization: "Bearer " + session.access_token,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(args)
-    });
-    if (!response.ok) {
-      const reason = {
-        401: "Your session could not be verified. Log out and sign in again.",
-        403: "Supabase denied the role check. Check the database function permissions.",
-        404: "Supabase could not find the role check. Check the setup script result and Data API settings."
-      }[response.status];
-      throw new Error(reason || "The role check failed. Try again in a moment.", { cause: response.status });
-    }
-    const data = response.status === 204 ? null : await response.json();
-    return { data, self: session.user.id };
-  }
+  const rpc = adminRequests(auth, projectUrl, publishableKey);
 
   function clear() {
     generation++;

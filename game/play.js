@@ -1,8 +1,9 @@
 import { World, spells } from "./world.js";
-import { loadAccount } from "./account.js?v=realms1";
+import { loadAccount } from "./account.js?v=realms3";
 import { realmIndex, realms } from "./journey.js";
-import { journal } from "./journal.js";
-import { soundtrack } from "./music.js";
+import { journal } from "./journal.js?v=realms3";
+import { soundtrack } from "./music.js?v=realms3";
+import { previewWorld } from "./preview.js";
 import { createRenderer, ready } from "./draw.js";
 
 const $ = (s) => document.querySelector(s);
@@ -13,15 +14,24 @@ const keys = new Set();
 const input = { x: 0, y: 0, aim: null };
 const loading = $("#loading");
 const loadArt = Promise.all([ready, new Promise((resolve) => setTimeout(resolve, 650))]);
+const wantsPreview = new URLSearchParams(location.search).get("preview") === "admin";
+let preview = false;
 let slot;
 let guest = "Unsaved run • Sign in from Home to save";
 try {
-  slot = await loadAccount();
+  if (wantsPreview) loading.querySelector("p").textContent = "Checking admin access…";
+  const account = await loadAccount(wantsPreview);
+  if (wantsPreview) {
+    if (!account?.preview) throw new Error("Sign in as an admin from Home.");
+    preview = true;
+    guest = "Your saved run and high score stay unchanged.";
+  } else slot = account;
 } catch (error) {
   loading.classList.add("load-error");
   guest = "Unsaved run • Reload to retry account access";
   $("#reload").onclick = () => location.reload();
-  loading.querySelector("p").textContent = "Couldn’t load account progress. " + error.message;
+  loading.querySelector("p").textContent =
+    (wantsPreview ? "Couldn’t open preview. " : "Couldn’t load account progress. ") + error.message;
   loading.querySelector(".menu").hidden = false;
   await new Promise((resolve) => ($("#unsaved").onclick = resolve));
 }
@@ -29,10 +39,12 @@ await loadArt;
 loading.close();
 if (!slot) {
   $("#save-error").hidden = false;
-  $("#save-error").textContent = "Unsaved run";
+  $("#save-error").textContent = preview ? "Admin preview" : "Unsaved run";
   $("#save-error").classList.add("guest");
 }
-let game = slot?.saved ?? new World(Math.random, slot?.profile),
+let game = preview
+    ? previewWorld(0, "day")
+    : (slot?.saved ?? new World(Math.random, slot?.profile)),
   nextSave = game.time + 10,
   menu,
   last,
@@ -139,7 +151,7 @@ function hud() {
       ? "Drag to move • Walk over stars • Auto-fire on"
       : "WASD to move • Collect stars • Hold click to aim or let your mage fire";
   else if (game.time < 16 && game.player.y < 600 && !game.night)
-    guide = "Build a sentry with 3 stars • Repair near the fire";
+    guide = "Build a sentry for 3 ★ • Repair a sentry or the flame for 1 ★";
   else if (game.shield > 0) guide = "Ward • " + Math.ceil(game.shield) + "s";
   else if (game.fire.hp < 40) guide = "Flame low! Go to the circle and repair";
   text("#guide", guide);
@@ -186,7 +198,7 @@ $("#game-menu a").onclick = async (event) => {
 const journalDialog = $("#journal");
 function showJournal() {
   if (!menu) open("pause");
-  journal(game, checkpoint);
+  journal(game, checkpoint, preview);
   journalDialog.showModal();
   journalDialog.scrollTop = 0;
 }
@@ -206,6 +218,10 @@ function open(mode) {
     over = mode === "over",
     returning = mode === "continue";
   if (!returning) checkpoint();
+  const choosing = preview && !book;
+  $("#preview-controls").hidden = !choosing;
+  $("#stats").hidden = $("#record").hidden = choosing;
+  $("#resume").hidden = choosing && (over || mode === "preview");
   $("#save-status").hidden = book;
   $("#new-run").hidden = !returning;
   text(
@@ -216,7 +232,9 @@ function open(mode) {
         ? game.over
         : book
           ? "Star spells"
-          : "Paused",
+          : preview
+            ? "Admin preview"
+            : "Paused",
   );
   text(
     "#stats",
@@ -238,7 +256,7 @@ function open(mode) {
         ? "Account best • " + best + " pts"
         : "Play for fun • Scores won’t be saved",
   );
-  $("#help").hidden = book || over || returning;
+  $("#help").hidden = preview || book || over || returning;
   $("#spells").hidden = !book;
   text("#resume", returning ? "Continue" : over ? "Play again" : "Resume");
   if (book) {
@@ -259,11 +277,13 @@ function open(mode) {
     );
   }
   dialog.showModal();
-  $("#resume").focus();
+  $(choosing ? "#preview-realm" : "#resume").focus();
 }
 function resume(fresh = false) {
   if (fresh || game.over) {
-    game = new World(Math.random, game.profile);
+    game = preview
+      ? previewWorld(Number($("#preview-realm").value), $("#preview-scene").value, game.profile)
+      : new World(Math.random, game.profile);
     awards.length = 0;
     awardUntil = 0;
     view.reset();
@@ -285,7 +305,7 @@ $("#new-run").onclick = () => {
 };
 dialog.oncancel = (e) => {
   e.preventDefault();
-  if (!game.over) resume();
+  if (!game.over) resume(menu === "preview");
 };
 $("#pause").onclick = () => open("pause");
 $("#book").onclick = () => open("book");
@@ -394,7 +414,19 @@ function frame(now) {
   last = now;
   requestAnimationFrame(frame);
 }
-if (slot?.saved) {
+if (preview) {
+  const select = $("#preview-realm");
+  select.replaceChildren(...realms.map((realm, i) => new Option(realm.name, i)));
+  select.onchange = () => {
+    $("#preview-scene option[value=boss]").textContent =
+      "Boss · " + realms[Number(select.value)].boss;
+  };
+  select.onchange();
+  $("#preview-start").onclick = () => resume(true);
+  hud();
+  view.render(game, 0);
+  open("preview");
+} else if (slot?.saved) {
   hud();
   view.render(game, 0);
   window.addEventListener("load", () => {

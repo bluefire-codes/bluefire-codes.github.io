@@ -35,6 +35,7 @@ g.act("cast");
 g.act("dash", { x: 1 });
 g.meteorTimer = 0;
 g.tick(1 / 60, { aim: g.fire });
+g.towers[0].hp = 43;
 g.fire.hp = 64;
 g.player.hp = 38;
 assert.ok(g.meteors.length && g.bolts.length && g.towers.length && g.vortex > 0);
@@ -87,11 +88,17 @@ user = "legacy";
 const legacy = JSON.parse(JSON.stringify(new World()));
 delete legacy.profile;
 delete legacy.hazards;
+legacy.towers = [{ x: 440, y: 475, shot: 0 }];
 legacy.day = 12;
 legacy.kills = 54;
 records.set(user, { revision: "old", best: 500, run: legacy });
 const legacySlot = await open();
 const resumed = legacySlot.saved;
+assert.equal(resumed.towers[0].hp, 100);
+for (const hp of [0, -10, 101, null, "full"]) {
+  legacy.towers[0].hp = hp;
+  await assert.rejects(open(), /unreadable/);
+}
 assert.equal(resumed.profile.stats.kills, 54);
 assert.equal(resumed.profile.highest, 2);
 assert.deepEqual(resumed.hazards, []);

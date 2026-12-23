@@ -469,6 +469,7 @@ export function createRenderer(canvas) {
       shadow(tower.x, tower.y + 14, 22);
       glow(tower.x, tower.y - 15, 48, "#24c7ff");
       sprite(c, "tower", tower.x, tower.y - 7, 3);
+      meter(tower, tower.y - 36, tower.hp <= 30 ? "#ff9461" : "#5deaff", 38);
     }
     for (const e of g.enemies) {
       const boss = e.kind === "boss";

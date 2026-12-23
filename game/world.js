@@ -8,7 +8,7 @@ export const spells = [
   ["Nova", "#ff6859", "Blast enemies around you and the flame."],
   ["Solar", "#ffcb48", "Restore 40 health and 15 fire."],
   ["Blink", "#c389ff", "Return to the flame and stun nearby enemies."],
-  ["Ward", "#eeffff", "Protect yourself and the flame for 8s."],
+  ["Ward", "#eeffff", "Protect yourself, the flame and sentries for 8s."],
   ["Void", "#ac71ff", "Pull shadows into a damaging vortex for 6s."],
 ];
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -151,13 +151,20 @@ export class World {
       this.emit("dash", p, "#93fbff");
     }
     if (action === "repair") {
-      if (distance(p, this.fire) > 145) return this.hint("Move closer to the blue flame");
-      if (this.fire.hp >= 100) return this.hint("Flame already at full strength");
+      const flameRange = distance(p, this.fire);
+      const flame = flameRange <= 145 && this.fire.hp < 100 ? this.fire : null;
+      const target =
+        nearest(
+          p,
+          this.towers.filter((t) => t.hp < 100),
+          flame ? Math.min(90, flameRange) : 90,
+        ) ?? flame;
+      if (!target) return this.hint("Move near a damaged sentry or flame");
       if (this.shards < 1) return this.hint("Collect 1 star to repair");
       this.shards--;
-      const restored = Math.min(100 - this.fire.hp, 30);
-      this.fire.hp += restored;
-      this.emit("heal", this.fire, "#5fffd2", "Repair +" + restored);
+      const restored = Math.min(100 - target.hp, 30);
+      target.hp += restored;
+      this.emit("heal", target, "#5fffd2", "Repair +" + restored);
     }
     if (action === "build") {
       if (this.towers.length >= 6) return this.hint("All 6 sentries built");
@@ -166,7 +173,7 @@ export class World {
         return this.hint("Move away from the flame and sentries");
       this.shards -= 3;
       record(this, "towers");
-      this.towers.push({ x: p.x, y: p.y, shot: 0 });
+      this.towers.push({ x: p.x, y: p.y, shot: 0, hp: 100 });
       this.emit("heal", p, "#7ee8ff", "Sentry built");
     }
     if (action === "cast") {
@@ -262,7 +269,10 @@ export class World {
     }
     if (e.frozen > 0) return;
     const p = this.player;
-    const target = e.hunt || distance(e, p) < 86 ? p : this.fire;
+    const target =
+      e.hunt || distance(e, p) < 86
+        ? p
+        : (nearest(e, this.towers, Math.min(155, distance(e, this.fire))) ?? this.fire);
     const a = direction(e, target);
     e.attack -= dt;
     if (distance(e, target) > e.radius + (target === p ? 14 : 24)) {
@@ -272,7 +282,8 @@ export class World {
       e.attack = 1.15;
       target.hp = Math.max(0, target.hp - e.damage);
       if (target === p) p.invincible = 0.48;
-      this.emit("hit", target, "#ff657c", "−" + e.damage);
+      if (target === p || target === this.fire) this.emit("hit", target, "#ff657c", "−" + e.damage);
+      else this.emit("spark", target, "#ff9966");
     }
     if (e.kind === "boss" && (e.pulse -= dt) <= 0) {
       attack(this, e);
@@ -321,6 +332,10 @@ export class World {
         p.invincible = 0.6;
         this.emit("hit", p, "#ff657c", "−20");
       }
+      if (this.shield <= 0) {
+        for (const tower of this.towers)
+          if (distance(m, tower) < 87) tower.hp = Math.max(0, tower.hp - 35);
+      }
       // A well-timed dash can also lure a meteor into a group of shadows.
       for (const enemy of this.enemies) if (distance(enemy, m) < 100) enemy.hp -= 100;
       if (this.stars.length < 18) this.star(m.x, m.y, Math.floor(this.random() * 6), 0);
@@ -349,6 +364,11 @@ export class World {
       return false;
     });
     for (const e of this.enemies) this.moveEnemy(e, dt);
+    this.towers = this.towers.filter((tower) => {
+      if (tower.hp > 0) return true;
+      this.emit("impact", tower, "#70dbff");
+      return false;
+    });
     this.enemies = this.enemies.filter((e) => {
       if (e.hp > 0) return true;
       this.kills++;

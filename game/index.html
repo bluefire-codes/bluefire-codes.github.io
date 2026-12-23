@@ -6,11 +6,11 @@
     <title>The Last Star · Bluefire</title>
     <link rel="icon" href="../assets/flame.svg" />
     <link rel="preload" href="clearing.png" as="image" />
-    <link rel="stylesheet" href="play.css?v=realms2" />
+    <link rel="stylesheet" href="play.css?v=realms3" />
     <script type="importmap">
-      { "imports": { "./draw.js": "./draw.js?v=realms1", "./world.js": "./world.js?v=realms1" } }
+      { "imports": { "./draw.js": "./draw.js?v=realms3", "./world.js": "./world.js?v=realms3" } }
     </script>
-    <script type="module" src="play.js?v=realms2"></script>
+    <script type="module" src="play.js?v=realms3"></script>
   </head>
   <body>
     <canvas aria-label="The Last Star survival arena"></canvas>
@@ -122,11 +122,24 @@
     <dialog id="game-menu">
       <p class="eyebrow">BLUEFIRE &nbsp; ✦ &nbsp; THE LAST STAR</p>
       <h1></h1>
+      <div id="preview-controls" hidden>
+        <p>Open the journal (J) for outfits and the spellbook (Tab) for spells. Pause to switch scenes.</p>
+        <label>Realm <select id="preview-realm"></select></label>
+        <label>Scene
+          <select id="preview-scene">
+            <option value="day">Day</option>
+            <option value="night">Night</option>
+            <option value="boss">Boss battle</option>
+          </select>
+        </label>
+        <button id="preview-start">Start preview</button>
+      </div>
       <p id="stats"></p>
       <div id="help">
         <p>
           Protect the blue flame. Walk over stars to collect a spell and a shard. Spend shards to
-          build automatic sentries where you stand or repair the flame up close.
+          build sentries (B). Shadows and meteors can destroy them. Stand near a damaged sentry
+          or the flame and press E to restore up to 30 HP for one shard.
         </p>
         <p>
           Move with WASD, arrows or drag. You fire automatically at nearby shadows. Hold the mouse

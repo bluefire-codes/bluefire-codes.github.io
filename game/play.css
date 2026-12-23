@@ -764,6 +764,24 @@ fieldset button:disabled {
   flex-wrap: wrap;
   margin: 15px 0;
 }
+#preview-controls label {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: center;
+  text-align: left;
+  margin: 10px 0;
+}
+#preview-start {
+  width: 100%;
+  background: #3069ea;
+  padding: 12px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+#preview-start:hover {
+  background: #417cff;
+}
+#preview-controls select,
 #start-realm {
   background: #152b4c;
   color: #d3edff;

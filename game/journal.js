@@ -24,7 +24,7 @@ function row(title, detail, progress, complete) {
   return card;
 }
 
-export function journal(game, save) {
+export function journal(game, save, sandbox = false) {
   const profile = game.profile;
   const quest = daily(profile);
   const done = quest.progress >= quest.target;
@@ -59,7 +59,7 @@ export function journal(game, save) {
     }),
   );
   const start = $("#start-realm");
-  start.parentElement.hidden = profile.highest === 0;
+  start.parentElement.hidden = sandbox || profile.highest === 0;
   start.replaceChildren(
     ...realms
       .slice(0, profile.highest + 1)

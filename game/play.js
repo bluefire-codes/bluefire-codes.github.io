@@ -1,18 +1,33 @@
 import { World, spells } from "./world.js";
-import { projectUrl } from "../auth-config.js";
-import { openSlot } from "./progress.js";
+import { loadAccount } from "./account.js";
 import { createRenderer } from "./draw.js";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("canvas"),
-  dialog = $("dialog");
+  dialog = $("#game-menu");
 const view = createRenderer(canvas);
 const keys = new Set();
 const input = { x: 0, y: 0, aim: null };
-const scoresKey = "bluefire.lastStar.best";
-const slot = openSlot(projectUrl, window);
-let game = slot.saved ?? new World(),
-  nextSave = game.time + 2,
+const loading = $("#loading");
+let slot;
+let guest = "Unsaved run • Sign in from Home to save";
+try {
+  slot = await loadAccount();
+} catch (error) {
+  guest = "Unsaved run • Reload to retry account access";
+  $("#reload").onclick = () => location.reload();
+  loading.querySelector("p").textContent = "Couldn’t load account progress. " + error.message;
+  loading.querySelector(".menu").hidden = false;
+  await new Promise((resolve) => ($("#unsaved").onclick = resolve));
+}
+loading.close();
+if (!slot) {
+  $("#save-error").hidden = false;
+  $("#save-error").textContent = "Unsaved run";
+  $("#save-error").classList.add("guest");
+}
+let game = slot?.saved ?? new World(),
+  nextSave = game.time + 10,
   menu,
   last,
   accumulator = 0,
@@ -20,18 +35,9 @@ let game = slot.saved ?? new World(),
   drag,
   audio,
   muted = true;
-let best = 0;
-try {
-  best = Number(localStorage.getItem(scoresKey)) || 0;
-} catch {}
-
-function saveScore() {
-  if (game.score <= best) return;
-  best = game.score;
-  try {
-    localStorage.setItem(scoresKey, String(best));
-  } catch {}
-}
+let best = slot?.best ?? 0;
+let saving;
+let failed = false;
 
 const notes = { shot: 580, star: 1046, heal: 784, hit: 89, kill: 190, dash: 400, cast: 660 };
 function sound(type) {
@@ -102,24 +108,58 @@ function stopInput() {
   $("#stick").hidden = true;
 }
 function checkpoint() {
-  const ok = slot.write(game);
-  nextSave = game.time + 2;
-  $("#save-error").hidden = ok;
-  text("#save-status", ok ? "Saved in this browser" : "Couldn’t save. Check browser storage or other game tabs.");
+  nextSave = game.time + 10;
+  if (!slot) {
+    text("#save-status", guest);
+    return;
+  }
+  best = Math.max(best, game.score);
+  text("#save-status", "Saving to account…");
+  $("#retry").hidden = true;
+  saving = slot
+    .write(game)
+    .then(() => {
+      failed = false;
+      $("#save-error").hidden = true;
+      text("#save-status", "Saved to your account");
+    })
+    .catch((error) => {
+      failed = true;
+      $("#retry").hidden = false;
+      $("#save-error").hidden = false;
+      text("#save-error", "Progress not saved • Pause to check");
+      text("#save-status", "Not saved. " + error.message);
+    });
 }
+$("#retry").onclick = checkpoint;
+$("#game-menu a").onclick = async (event) => {
+  if (!slot) return;
+  event.preventDefault();
+  await saving;
+  if (!failed || confirm("Leave without saving your latest progress?")) location.assign("../");
+};
 
 function open(mode) {
   menu = mode;
   stopInput();
-  saveScore();
+
   const book = mode === "book",
     over = mode === "over",
     returning = mode === "continue";
   if (!returning) checkpoint();
-  else text("#save-status", "Saved in this browser");
-  $("#save-status").hidden = book || (over && $("#save-error").hidden);
+  else text("#save-status", "Loaded from your account");
+  $("#save-status").hidden = book;
   $("#new-run").hidden = !returning;
-  text("h1", returning ? (game.night ? "Night " : "Day ") + game.day : over ? game.over : book ? "Star spells" : "Paused");
+  text(
+    "h1",
+    returning
+      ? (game.night ? "Night " : "Day ") + game.day
+      : over
+        ? game.over
+        : book
+          ? "Star spells"
+          : "Paused",
+  );
   text(
     "#stats",
     "Nights survived: " +
@@ -134,7 +174,11 @@ function open(mode) {
   );
   text(
     "#record",
-    book ? "Choose a charged star, then use Cast." : "Best on this browser • " + best + " pts",
+    book
+      ? "Choose a charged star, then use Cast."
+      : slot
+        ? "Account best • " + best + " pts"
+        : "Play for fun • Scores won’t be saved",
   );
   $("#help").hidden = book || over || returning;
   $("#spells").hidden = !book;
@@ -184,7 +228,10 @@ $("#pause").onclick = () => open("pause");
 $("#book").onclick = () => open("book");
 const actions = { Space: "dash", KeyB: "build", KeyE: "repair", KeyQ: "cast" };
 for (const action of [...Object.values(actions), "night"]) {
-  $("#" + action).onclick = () => game.act(action, input);
+  $("#" + action).onclick = () => {
+    game.act(action, input);
+    if (action === "night") checkpoint();
+  };
 }
 function keyboard() {
   const held = (a, b) => Number(keys.has(a) || keys.has(b));
@@ -255,6 +302,7 @@ function frame(now) {
   if (!menu) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     accumulator += dt;
+    const wasNight = game.night;
     while (accumulator >= 1 / 60) {
       game.tick(1 / 60, input);
       accumulator -= 1 / 60;
@@ -271,12 +319,12 @@ function frame(now) {
     view.render(game, dt);
     hud();
     if (game.over) open("over");
-    else if (game.time >= nextSave) checkpoint();
+    else if (wasNight !== game.night || game.time >= nextSave) checkpoint();
   }
   last = now;
   requestAnimationFrame(frame);
 }
-if (slot.saved) {
+if (slot?.saved) {
   hud();
   view.render(game, 0);
   window.addEventListener("load", () => {

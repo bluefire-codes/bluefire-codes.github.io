@@ -455,3 +455,23 @@ a:hover {
     display: none;
   }
 }
+#loading {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+#save-error.guest {
+  top: auto;
+  bottom: 4px;
+  background: #08132eeb;
+  color: #badfff;
+  font-size: 12px;
+  padding: 2px 8px;
+  right: 4px;
+  left: auto;
+  transform: none;
+}
+@media (max-width: 1000px) {
+  #save-error.guest { bottom: auto; top: 66px; right: 6px; }
+}

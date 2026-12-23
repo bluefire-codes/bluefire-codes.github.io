@@ -2,16 +2,28 @@ import assert from "node:assert/strict";
 import { World } from "../game/world.js";
 import { openSlot } from "../game/progress.js";
 
-function storage() {
-  const data = new Map();
-  return {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => data.set(key, value),
-    removeItem: (key) => data.delete(key),
-  };
+let user = "one";
+const records = new Map();
+const auth = {
+  async getSession() {
+    return { data: { session: user && { user: { id: user }, access_token: user } } };
+  },
+};
+let fail = false;
+async function request(url, options) {
+  const owner = options.headers.Authorization.slice(7);
+  const row = records.get(owner);
+  if (options.method === "GET") {
+    assert.ok(url.endsWith("eq." + owner));
+    return Response.json(row ? [row] : []);
+  }
+  const { expected, next_revision, high_score, checkpoint } = JSON.parse(options.body);
+  if ((row?.revision ?? null) !== expected) return Response.json(row.revision === next_revision);
+  records.set(owner, { revision: next_revision, best: high_score, run: checkpoint });
+  if (fail) throw Error("Response lost");
+  return Response.json(true);
 }
-const browser = { sessionStorage: storage(), localStorage: storage() };
-const open = () => openSlot("", browser);
+const open = () => openSlot(auth, "https://example.supabase.co", "public", request);
 const g = new World();
 g.day = 5;
 g.shards = 5;
@@ -26,10 +38,10 @@ g.tick(1 / 60, { aim: g.fire });
 g.fire.hp = 64;
 g.player.hp = 38;
 assert.ok(g.meteors.length && g.bolts.length && g.towers.length && g.vortex > 0);
-const slot = open();
+const slot = await open();
 assert.equal(slot.saved, null);
-assert.ok(slot.write(g));
-const loaded = open().saved;
+await slot.write(g);
+const loaded = (await open()).saved;
 assert.ok(loaded instanceof World);
 assert.deepEqual(loaded.events, []);
 g.events.length = 0;
@@ -41,36 +53,32 @@ for (const world of [loaded, g]) {
 }
 assert.deepEqual(loaded, g);
 
-const project = "https://example.supabase.co";
-const key = "bluefire.auth.example.supabase.co";
-browser.localStorage.setItem(key, JSON.stringify({ user: { id: "one" } }));
-assert.equal(openSlot(project, browser).saved, null);
-assert.ok(openSlot(project, browser).write(new World()));
-browser.sessionStorage.setItem(key, JSON.stringify({ user: { id: "two" } }));
-assert.equal(openSlot(project, browser).saved, null);
-browser.sessionStorage.removeItem(key);
-assert.equal(openSlot(project, browser).saved.day, 1);
-browser.sessionStorage.setItem("bluefire.session", "local-player");
-assert.equal(open().saved, null);
-browser.sessionStorage.removeItem("bluefire.session");
-assert.equal(open().saved.day, 5);
-
-const stale = open();
+const stale = await open();
+user = "two";
+assert.equal((await open()).saved, null);
+assert.equal((await open()).best, 0);
+await assert.rejects(stale.write(g), /Account changed/);
+const second = await open();
+const fresh = new World();
+fresh.score = 75;
+fail = true;
+await assert.rejects(second.write(fresh), /lost/);
+fail = false;
+fresh.score = 120;
+await second.write(fresh);
+assert.equal((await open()).best, 120);
+user = "one";
+const otherTab = await open();
 g.fire.hp = 0;
 g.tick(1 / 60, {});
-assert.ok(g.over);
-assert.ok(slot.write(g));
-assert.equal(open().saved, null);
-assert.equal(stale.write(loaded), false);
-assert.equal(open().saved, null);
-
-for (const invalid of ["{", "{}", '{"player":null}', JSON.stringify({ ...loaded, stars: [null] })]) {
-  browser.localStorage.setItem("bluefire.lastStar.run.v1.guest", invalid);
-  const broken = open();
-  assert.equal(broken.saved, null);
-  assert.ok(broken.write(new World()));
-}
-const blocked = openSlot("", { get localStorage() { throw Error("blocked"); } });
-assert.equal(blocked.saved, null);
-assert.equal(blocked.write(g), false);
-console.log("Run restoration, account separation, game over, stale tabs and storage errors passed");
+await slot.write(g);
+assert.equal((await open()).saved, null);
+assert.equal((await open()).best, g.score);
+await assert.rejects(otherTab.write(loaded), /newer save/);
+await slot.write(new World());
+assert.equal((await open()).best, g.score);
+records.get(user).run = { player: null };
+await assert.rejects(open(), /unreadable/);
+user = null;
+assert.equal(await open(), null);
+console.log("Cloud round trip, game over, account separation, stale saves and retries passed");

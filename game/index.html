@@ -6,8 +6,8 @@
     <title>The Last Star · Bluefire</title>
     <link rel="icon" href="../assets/flame.svg" />
     <link rel="preload" href="clearing.png" as="image" />
-    <link rel="stylesheet" href="play.css" />
-    <script type="module" src="play.js"></script>
+    <link rel="stylesheet" href="play.css?v=account1" />
+    <script type="module" src="play.js?v=account1"></script>
   </head>
   <body>
     <canvas aria-label="The Last Star survival arena"></canvas>
@@ -38,7 +38,7 @@
         </button>
       </div>
     </header>
-    <div id="save-error" role="status" hidden>Progress isn’t saving. Check storage or other game tabs.</div>
+    <div id="save-error" role="status" hidden>Account save paused.</div>
     <div id="hint" role="status"></div>
     <div id="stick" hidden><i></i></div>
     <footer>
@@ -51,7 +51,15 @@
         <button id="repair"><kbd>E</kbd><b>Repair</b><small>1 ★</small></button>
       </div>
     </footer>
-    <dialog>
+    <dialog id="loading" open>
+      <p role="status">Checking for a saved run…</p>
+      <div class="menu" hidden>
+        <button id="reload">Retry</button>
+        <button id="unsaved">Play unsaved</button>
+        <a href="../">Home</a>
+      </div>
+    </dialog>
+    <dialog id="game-menu">
       <p class="eyebrow">BLUEFIRE &nbsp; ✦ &nbsp; THE LAST STAR</p>
       <h1></h1>
       <p id="stats"></p>
@@ -75,6 +83,7 @@
       <div class="menu">
         <button id="resume"></button>
         <button id="new-run" hidden>New run</button>
+        <button id="retry" hidden>Retry save</button>
         <button id="audio">Sound off</button>
         <a href="../">Home</a>
       </div>

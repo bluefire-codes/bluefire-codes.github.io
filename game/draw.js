@@ -1,4 +1,4 @@
-import { W, H, spells, distance } from "./world.js";
+import { W, H, WALK_SPEED, spells, distance } from "./world.js";
 
 import { realmIndex, realms, outfits } from "./journey.js";
 import { radii } from "./guardians.js";
@@ -243,10 +243,96 @@ function sprite(ctx, id, x, y, size, color = "", flip = false, robe = null) {
   ctx.restore();
 }
 
+// The journal keeps the complete sprite. In play, draw the boots separately
+// so the planted foot stays on the ground as the robe rises.
+const skins = ["hero", "fox", "owl"];
+for (const skin of skins) sprites[skin + "Body"] = sprites[skin].slice(0, -1);
+
+function drawWalker(c, profile, p, time, walk) {
+  const { phase, weight, flip, forward, vertical } = walk;
+  const trim = outfits.skin[profile.skin].color;
+  const motion = reduced.matches ? 0 : weight;
+  const swing = Math.cos(phase) * weight;
+  const lift = Math.sin(phase);
+  const rise = reduced.matches
+    ? 0
+    : Math.round(Math.sin(time * 4) * (1 - weight) + motion * (1 + 3 * lift * lift));
+
+  c.save();
+  c.translate(Math.round(p.x), Math.round(p.y));
+  if (flip) c.scale(-1, 1);
+  if (p.invincible > 0) c.globalAlpha = 0.55;
+
+  for (const side of [-1, 1]) {
+    const x = Math.round(side * (7 + 6 * swing * forward));
+    const y = 21 + Math.round(side * 4 * swing * vertical - 5 * weight * Math.max(0, -side * lift));
+    c.fillStyle = palette.k;
+    c.fillRect(x - 3, y - 12, 6, 12);
+    c.fillRect(x - 3, y - 4, 8, 4);
+    c.fillStyle = palette.o;
+    c.fillRect(x - 2, y - 5, 5, 2);
+  }
+
+  // A trailing scarf and a small counter-swing on the star staff.
+  if (motion > 0) {
+    const length = Math.round(16 * motion);
+    const flutter = Math.round(3 * Math.sin(phase * 2 - 0.7) * motion);
+    c.fillStyle = palette.o;
+    c.fillRect(-15 - length, 3 - rise + flutter, length, 5);
+    c.fillStyle = trim;
+    c.fillRect(-15 - Math.round(length * 0.7), 1 - rise, length, 5);
+  }
+  c.save();
+  c.translate(24 + Math.round(4 * motion), -rise);
+  c.rotate(-0.15 * motion * Math.cos(phase - 0.35));
+  c.fillStyle = "#fff5a2";
+  c.fillRect(-2, -15, 5, 32);
+  sprite(c, "star", 0, -20, 1.6, "#ffb528");
+  c.restore();
+  sprite(
+    c,
+    skins[profile.skin] + "Body",
+    Math.round(2 * motion * forward),
+    -6 - rise,
+    3,
+    trim,
+    false,
+    outfits.robe[profile.robe],
+  );
+  c.restore();
+}
+
+function updateWalk(walk, p, time) {
+  const dt = time - walk.time;
+  if (dt <= 0) return;
+  const dx = p.x - walk.x,
+    dy = p.y - walk.y;
+  const travel = Math.hypot(dx, dy);
+  // Ignore dashes and teleports. Use simulation time so high-refresh displays
+  // don't blend back to idle between physics updates.
+  if (p.moving && p.rush <= 0 && travel > 0.001 && travel <= WALK_SPEED * dt + 0.001) {
+    walk.phase = (walk.phase + (travel * Math.PI) / 48) % (2 * Math.PI);
+    walk.weight = Math.min(1, walk.weight + dt * 12);
+    walk.forward = Math.abs(dx) / travel;
+    walk.vertical = dy / travel;
+    if (Math.abs(dx) > 0.001) walk.flip = dx < 0;
+  } else {
+    walk.weight = Math.max(0, walk.weight - dt * 10);
+    if (!walk.weight) {
+      walk.phase = 0;
+      const facing = Math.cos(p.rush > 0 ? p.heading : p.angle);
+      if (Math.abs(facing) > 0.001) walk.flip = facing < 0;
+    }
+  }
+  walk.x = p.x;
+  walk.y = p.y;
+  walk.time = time;
+}
+
 export function drawMage(ctx, profile, x, y, size, flip = false) {
   sprite(
     ctx,
-    ["hero", "fox", "owl"][profile.skin],
+    skins[profile.skin],
     x,
     y,
     size,
@@ -259,6 +345,7 @@ export function createRenderer(canvas) {
   const c = canvas.getContext("2d");
   let width, height, scale, ox, oy;
   let shake = 0;
+  let walk;
   const particles = [],
     labels = [];
   const glows = new Map();
@@ -505,14 +592,18 @@ export function createRenderer(canvas) {
         if (g.profile.magic === 1) sprite(c, "star", x, y, 0.9, magic);
         else ring(x, y, 4, magic, 3);
       }
-    const bob = p.moving ? Math.sin(t * 19) * 3 : Math.sin(t * 4);
-    const flip = Math.cos(p.angle) < 0;
-    c.fillStyle = "#fff5a2";
-    c.fillRect(p.x + (flip ? -26 : 23), p.y - 15 + bob, 5, 32);
-    sprite(c, "star", p.x + (flip ? -24 : 25), p.y - 20 + bob, 1.6, "#ffb528");
-    c.globalAlpha = p.invincible > 0 ? 0.55 : 1;
-    drawMage(c, g.profile, p.x, p.y - 3 + bob, 3, flip);
-    c.globalAlpha = 1;
+    walk ??= {
+      x: p.x,
+      y: p.y,
+      time: t,
+      phase: 0,
+      weight: 0,
+      flip: Math.cos(p.angle) < 0,
+      forward: 0,
+      vertical: 0,
+    };
+    updateWalk(walk, p, t);
+    drawWalker(c, g.profile, p, t, walk);
     if (g.shield > 0) {
       ring(p.x, p.y, 41, "#b9f9ff", 3);
       ring(f.x, f.y, 73, "#b9f9ff", 3);
@@ -595,6 +686,7 @@ export function createRenderer(canvas) {
     effects,
     point: (x, y) => ({ x: (x - ox) / scale, y: (y - oy) / scale }),
     reset() {
+      walk = null;
       shake = 0;
       particles.length = labels.length = 0;
     },

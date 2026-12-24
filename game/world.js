@@ -3,6 +3,7 @@ import { record, makeProfile, realmIndex, realms } from "./journey.js";
 // All gameplay uses world coordinates and seconds. No DOM, input devices or rendering.
 export const W = 1280,
   H = 800;
+export const WALK_SPEED = 218;
 export const spells = [
   ["Frost", "#59caff", "Freeze every shadow for 5s."],
   ["Nova", "#ff6859", "Blast enemies around you and the flame."],
@@ -236,7 +237,7 @@ export class World {
     p.moving = !!(input.x || input.y);
     if (p.rush > 0 || p.moving) {
       const a = p.rush > 0 ? p.heading : Math.atan2(input.y || 0, input.x || 0);
-      const step = dt * (p.rush > 0 ? 890 : 218);
+      const step = dt * (p.rush > 0 ? 890 : WALK_SPEED);
       p.x = clamp(p.x + Math.cos(a) * step, 70, W - 70);
       p.y = clamp(p.y + Math.sin(a) * step, 112, H - 132);
       if (p.rush > 0) {
